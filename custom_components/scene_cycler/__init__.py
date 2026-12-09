@@ -24,6 +24,7 @@ from .cycle import SceneCycle
 from .entity import device_info
 from .manage import async_register_manage_services, reloading
 
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 PLATFORMS = ["select"]
 
 # Same range as scene.turn_on's transition.

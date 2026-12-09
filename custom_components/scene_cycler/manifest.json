@@ -1,6 +1,9 @@
 {
   "domain": "scene_cycler",
   "name": "Scene Cycler",
+  "categories": [
+    "helpers"
+  ],
   "codeowners": [
     "@Skarbo"
   ],
