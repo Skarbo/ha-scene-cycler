@@ -1,119 +1,86 @@
-<img src="custom_components/scene_cycler/brand/icon.png" alt="Scene Cycler icon" width="128">
+<img src="custom_components/scene_cycler/brand/icon.png" alt="Scene Cycler icon" width="96">
 
 # Scene Cycler
 
-Cycle through your Home Assistant scenes in the order you choose. Use a dashboard, automation, or remote to move between scenes.
-
-- Create separate cycles for different rooms.
-- Pick a scene directly, or use Previous and Next.
-- Start from a scene chosen by time or illuminance when selected lights are off.
-- Keep the cycle in sync when a scene is activated elsewhere.
+Cycle through Home Assistant scenes with a dashboard, automation or remote. **Time-based** and **Illuminance-based** modes choose a starting scene for the current time or sensor reading. An optional idle-press setting lets one button cycle scenes and turn lights off.
 
 ## Install
 
-Requires Home Assistant 2026.11.2 or newer.
+Requires **Home Assistant 2026.11.2 or newer**.
 
-### Marketplace
+In **Settings → Marketplace → Add from link**, add `https://github.com/Skarbo/ha-scene-cycler`, select **Integration**, and install Scene Cycler. Restart Home Assistant if prompted.
 
-1. Go to **Settings → Marketplace → Add from link**.
-2. Enter `https://github.com/Skarbo/ha-scene-cycler` and select **Add**. Connect GitHub if prompted.
-3. If asked for a type, select **Integration**. Open **Scene Cycler** and select **Install**.
-4. Restart Home Assistant if prompted.
-
-### Manual installation
-
-1. Copy `custom_components/scene_cycler` to your Home Assistant configuration's `custom_components` folder.
-2. Restart Home Assistant.
-
-Create at least one scene under **Settings → Automations & scenes → Scenes** before adding a cycle.
+For manual installation, copy `custom_components/scene_cycler` into your configuration’s `custom_components` folder, then restart Home Assistant.
 
 ## Create a cycle
 
-1. Go to **Settings → Devices & services → Add integration** and select **Scene Cycler**.
-2. Name your cycle and select its scenes in order.
-3. Optionally choose **Lights to control**, a starting-scene mode and an illuminance sensor. Expand **Advanced** for following and transition settings.
-4. Submit the form. If you chose time or illuminance, add rules and save the cycle. To edit it later, open its integration entry and select **Configure** (the gear icon).
+1. Create scenes under **Settings → Automations & scenes → Scenes**.
+2. Open **Settings → Devices & services → Add integration → Scene Cycler**.
+3. Name the cycle, choose a **Mode**, and select scenes in order. Optionally choose **Lights to control** and an illuminance sensor.
+4. Submit, add rules if needed, and **Save cycle**. Use **Configure** on the integration entry to edit later.
 
-To choose a starting scene by time or light level, select **Time-based** or **Illuminance-based** under **Mode**. Add rules, then save the cycle. You can edit or remove rules later. Illuminance uses the selected sensor when it reports lux; without a valid reading, the first scene is used. **Advanced** contains scene following and transition settings.
+<img src="docs/images/setup.png" alt="Create a cycle with the Mode dropdown showing Scene cycle, Time-based and Illuminance-based" width="480">
 
-Time rules start at the chosen time and last until the next rule. The last rule wraps through midnight. Illuminance rules set the minimum lux for a scene; the highest matching minimum wins. For example, 0 lx could select Nightlight, 50 lx Relax, and 300 lx Energize. If the reading is unavailable or below every minimum, the first scene is used. An empty rule list also uses the first scene.
+| Mode | Starting scene |
+| --- | --- |
+| **Scene cycle** | First scene for Next; last scene for Previous when position is unknown. |
+| **Time-based** | Scene for the current time slot. Each slot ends at the next start, including overnight. |
+| **Illuminance-based** | Highest minimum lux at or below the reading; for example, 0 Nightlight, 50 Relax, 300 Energize. |
 
-**Lights to control** selects lights, devices, areas or labels for lights-off restart and the optional idle-off action. Unavailable, unknown and missing lights are ignored. When at least one selected light reports on/off and none reports on, Next starts over. Time-based and illuminance-based modes also use their starting scene on Previous. When the position is unknown, these modes use their starting scene in either direction. In Scene cycle mode, Next starts with the first scene; Previous uses the last scene when position is unknown and otherwise steps backward, ignoring lights-off restart.
+Time/lux starting scenes apply when position is unknown or controlled lights are off. In Scene cycle mode, lights-off restart applies only to Next. Time or sensor changes alone never activate scenes. Empty rules or an invalid/below-minimum lux reading fall back to the first scene.
 
-Once the lights-off restart condition no longer applies, presses follow the normal scene order. Changing time or illuminance alone never activates a scene. Removing a scene from the cycle removes its rules.
-
-![Scene Cycler setup form](docs/images/setup.png)
-
-![Scene Cycler integration entry with Configure gear](docs/images/integration-entry.png)
-
-Each cycle has a select entity showing its current scene. **Follow scenes turned on elsewhere** is enabled by default. When another control activates a scene in the cycle, the next press continues after it.
+| Setting | Purpose |
+| --- | --- |
+| **Lights to control** | Lights, devices, areas or labels used for lights-off restart and optional idle-off. Unknown/unavailable lights are ignored. |
+| **Illuminance sensor** | Sensor measured in lux (`lx`), used by Illuminance-based mode. |
+| **Advanced → Follow scenes turned on elsewhere** | Continue from a scene activated by another control. Enabled by default. |
+| **Advanced → Transition** | Fade time in seconds, where supported. Actions can override it. |
 
 ## Dashboard
 
-The dashboard card is optional. In dashboard edit mode, add a **Scene Cycler** card and choose your cycle. Select the list, grid, or button layout. Administrators can edit the scene list from the card or configure the cycle in its integration entry.
+Add a **Scene Cycler** card and choose **List**, **Grid** or **Button**. Tap a scene to activate it, or use Previous/Next. The button layout uses tap for Next and hold for details. A cycle’s select entity can also choose scenes directly.
 
-List and grid cards show a collapsible mode section above the scenes. Open it to see time slots (with “Until” times) or minimum-lux ranges and scene names. Administrators can choose **Edit mode and rules** to change mode, choose an illuminance sensor, and edit, add or remove rules directly in the list. **Save** applies the draft together; **Cancel** discards it. Saving rules never activates a scene. The button layout stays compact; use a list or grid card to manage rules.
+List/grid cards show collapsible time/lux rules. Administrators can edit scenes, mode, sensor and rule rows. **Save** applies the rule draft; **Cancel** discards it. Saving rules never activates a scene.
 
-**List**
+For compact controls, add **Scene Cycler: Previous and Next** to a Tile card. No resource setup is needed.
 
-![Scene Cycler list layout](docs/images/list.png)
+## Automations and one-button control
 
-**Grid**
+Use **Next scene**, **Previous scene** or **Go to scene**. Target a cycle’s select entity or device; areas and labels are supported too.
 
-![Scene Cycler grid layout](docs/images/grid.png)
+Next/Previous have these optional action settings:
 
-**Button**
+| Option | Default | Effect |
+| --- | --- | --- |
+| **Turn off on idle press** (`turn_off_on_idle`) | Off | If controlled lights are on and the cycle is idle, a press turns selected on lights off instead of applying a scene. |
+| **Idle time** (`idle_minutes`) | 5 minutes | Idle interval shared by successful Next/Previous presses for this cycle. No prior activity counts as idle. |
+| **Lights to control (override)** (`start_over_lights`) | Cycle’s target | Replace the light target for this call’s restart checks and idle-off. |
+| **Ignore starting scene** (`ignore_starting_scene`) | Off | Step from remembered position, bypassing time/lux and lights-off restart. Idle-off still applies if enabled. |
+| **Transition** (`transition`) | Cycle’s setting | Override the fade time. Also available on Go to scene. |
 
-![Scene Cycler button layout](docs/images/button.png)
-
-For a smaller control, add a **Tile** card for the cycle's select entity. Under **Features**, add **Scene Cycler: Previous and Next**. No dashboard resource setup is needed.
-
-## Automations and remotes
-
-Use the **Scene Cycler: Next scene**, **Previous scene**, and **Go to scene** actions in automations and scripts. Target a cycle's select entity or device. Areas and labels are also supported. You can override the transition time for each action.
-
-### One button for scenes and off
-
-Add the **Next scene** action to your button automation and enable **Turn off on idle press**. **Idle time** is an action option with a default of `5` minutes. Use **Lights to control** in the integration, or **Lights to control (override)** on the action, to choose what this button turns off.
-
-| When you press | Result with idle-off enabled |
-| --- | --- |
-| Controlled lights are off | Use the normal lights-off behavior for the chosen direction and mode, or direct stepping if Ignore starting scene is enabled. |
-| A Next/Previous action succeeded less than five minutes ago | Cycle to the next or previous scene. |
-| At least one controlled light is on and the last successful Next/Previous was five minutes ago or longer | Turn off selected lights reporting on; keep the scene position. |
-| Controlled lights are on and the cycle has no recorded Next/Previous activity | Turn them off. |
-
-The interval is checked **only when the button action runs**. It never schedules an automatic turn-off. Idle-off is disabled by default. Leave **Turn off on idle press** disabled to keep ordinary cycling. **Idle time** defaults to five minutes, giving time for repeated scene presses before a later press means off. Set a different positive interval on each action if needed.
-
-Next and Previous share the last successful action time per cycle, including calls from dashboards and other automations. A successful off press also counts as activity. Activity survives reloads and restarts. Direct scene selection and following scenes activated elsewhere do not reset this interval; failed actions do not count.
+For one-button control, enable idle-off on your button’s action. Recent presses cycle; a later press turns lights off. **This never schedules an automatic turn-off.**
 
 ```yaml
 action: scene_cycler.next_scene
 target:
-  entity_id: select.living_room_scenes
+  entity_id: select.living_room_scenes  # Replace with your cycle’s select.
 data:
   turn_off_on_idle: true
   idle_minutes: 5
-  start_over_lights:
-    area_id: living_room
 ```
 
-Use your cycle’s select entity and your area ID. Omit `start_over_lights` to use the cycle’s configured target. An override replaces that target for this action only, for both restart checks and turning off. An empty override `{}` disables the target; enabling idle-off without any resolved controlled lights raises an error.
+Position and activity survive restarts. See [advanced configuration](docs/advanced.md) for exact behavior, target overrides, scene deletion and the remote blueprint.
 
-Set **Ignore starting scene** (`ignore_starting_scene: true`) on Next or Previous to always step from the remembered position, even when lights are off. This bypasses time/illuminance rules and lights-off restart. If no position is known, Next uses the first scene and Previous the last. Idle-off still applies if enabled. These options do not change the cycle’s saved settings or the Go to scene action.
+<details>
+<summary>Screenshots</summary>
 
-### Separate button actions
+<img src="docs/images/list.png" alt="List layout" width="360">
+<img src="docs/images/grid.png" alt="Grid layout" width="360">
+<img src="docs/images/button.png" alt="Button layout" width="360">
+<img src="docs/images/time-based.png" alt="Time slots including overnight" width="420">
+<img src="docs/images/illuminance-based.png" alt="Illuminance ranges and scene names" width="420">
+<img src="docs/images/edit-illuminance-rules.png" alt="Inline rule editor with Save and Cancel" width="420">
 
-Example: use separate button triggers and a Choose action to run Next or Previous. Targets are hidden in the image; select your cycle for both actions. The example uses fictional button events; use the triggers provided by your remote.
+</details>
 
-![Example automation with next and previous button triggers](docs/images/automation.png)
-
-Administrators can also use the **Add scene**, **Remove scene**, and **Move scene** actions to change a cycle's list.
-
-For a remote, copy `blueprints/automation/scene_cycler/remote.yaml` into the same path in your Home Assistant configuration. Reload automations, then create an automation from **Scene Cycler remote** under **Settings → Automations & scenes → Blueprints**. Choose a cycle and the triggers for your remote's presses.
-
-## Notes
-
-- Each cycle remembers its position across restarts.
-- A missing scene appears under **Settings → Repairs**. Remove it from the cycle or restore it.
-- Home Assistant can report a scene as applied even if a device did not change. In that case, Scene Cycler advances because it received no error.
+See [0.2.0 release notes](docs/releases/0.2.0.md). After upgrading, restart Home Assistant and reload open dashboards.
