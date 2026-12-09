@@ -1,0 +1,97 @@
+"""Config and options flows in a real Home Assistant instance."""
+
+from homeassistant import config_entries
+from homeassistant.data_entry_flow import FlowResultType
+import pytest
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.scene_cycler.const import DOMAIN
+
+SCENES = ["scene.a", "scene.b"]
+
+
+def suggested(result, key):
+    field = next(field for field in result["data_schema"].schema if field == key)
+    return (field.description or {}).get("suggested_value")
+
+
+async def test_user_flow_creates_cycle(hass):
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    assert result["type"] is FlowResultType.FORM and result["step_id"] == "user"
+    target = {"area_id": ["bedroom"]}
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"name": "  Evening  ", "scenes": SCENES, "start_over_lights": target, "transition": 2},
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["title"] == "Evening"
+    assert result["data"] == {
+        "name": "Evening", "scenes": SCENES, "start_over_lights": target, "follow_scenes": True, "transition": 2,
+    }
+    entry = result["result"]
+    assert (entry.version, entry.minor_version) == (1, 4)
+    await hass.async_block_till_done()
+    assert entry.state is config_entries.ConfigEntryState.LOADED
+    assert entry.runtime_data.scenes == SCENES
+
+
+@pytest.mark.parametrize(
+    ("values", "error"),
+    [
+        ({"name": "   ", "scenes": SCENES}, "name_required"),
+        ({"name": "Cycle", "scenes": []}, "invalid_scenes"),
+        ({"name": "Cycle", "scenes": ["scene.a", "scene.a"]}, "invalid_scenes"),
+    ],
+)
+async def test_user_flow_errors_keep_input(hass, values, error):
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], values)
+    assert result["type"] is FlowResultType.FORM and result["errors"] == {"base": error}
+    assert result["data_schema"]({})["scenes"] == values["scenes"]
+
+
+async def setup_entry(hass, data, options=None):
+    entry = MockConfigEntry(
+        domain=DOMAIN, title=data["name"], data=data, options=options or {}, version=1, minor_version=4,
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    return entry
+
+
+async def test_options_flow_edits_cycle_and_reloads(hass):
+    data = {"name": "Cycle", "scenes": SCENES, "start_over_lights": {"entity_id": ["light.desk"]},
+            "follow_scenes": True, "transition": 2}
+    entry = await setup_entry(hass, data)
+    old_cycle = entry.runtime_data
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert result["type"] is FlowResultType.FORM and result["step_id"] == "init"
+    assert suggested(result, "start_over_lights") == {"entity_id": ["light.desk"]}
+    assert suggested(result, "transition") == 2
+    assert result["data_schema"]({})["name"] == "Cycle"
+
+    # Clearing the optional fields removes them instead of bringing back the saved values.
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"name": " Renamed ", "scenes": ["scene.b", "scene.a"], "follow_scenes": False},
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    assert entry.title == "Renamed"
+    assert entry.options == {"name": "Renamed", "scenes": ["scene.b", "scene.a"], "follow_scenes": False}
+    assert entry.data == data
+    assert entry.state is config_entries.ConfigEntryState.LOADED
+    assert entry.runtime_data is not old_cycle
+    assert entry.runtime_data.scenes == ["scene.b", "scene.a"]
+
+
+async def test_options_flow_starts_from_options_and_reports_errors(hass):
+    entry = await setup_entry(
+        hass, {"name": "Cycle", "scenes": SCENES}, {"name": "Edited", "scenes": ["scene.c"], "transition": 1.5},
+    )
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert result["data_schema"]({})["scenes"] == ["scene.c"]
+    assert suggested(result, "transition") == 1.5
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"name": "Edited", "scenes": []})
+    assert result["type"] is FlowResultType.FORM and result["errors"] == {"base": "invalid_scenes"}
+    assert entry.options["scenes"] == ["scene.c"]

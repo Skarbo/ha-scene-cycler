@@ -1,0 +1,17 @@
+"""Constants for Scene Cycler."""
+
+DOMAIN = "scene_cycler"
+CONF_SCENES = "scenes"
+CONF_START_OVER_LIGHTS = "start_over_lights"
+CONF_FOLLOW_SCENES = "follow_scenes"
+CONF_TRANSITION = "transition"
+CONF_RESET_LIGHT = "reset_light"  # Replaced by CONF_START_OVER_LIGHTS in 1.4; read only by the migration.
+SERVICE_NEXT_SCENE = "next_scene"
+SERVICE_PREVIOUS_SCENE = "previous_scene"
+SERVICE_GO_TO_SCENE = "go_to_scene"
+SERVICE_ADD_SCENE = "add_scene"
+SERVICE_REMOVE_SCENE = "remove_scene"
+SERVICE_MOVE_SCENE = "move_scene"
+ATTR_SCENE = "scene"
+ATTR_POSITION = "position"
+ATTR_TRANSITION = "transition"

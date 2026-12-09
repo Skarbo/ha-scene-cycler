@@ -1,0 +1,13 @@
+{
+  "domain": "scene_cycler",
+  "name": "Scene Cycler",
+  "codeowners": [],
+  "config_flow": true,
+  "dependencies": [
+    "frontend",
+    "http"
+  ],
+  "documentation": "https://www.home-assistant.io/integrations/scene/",
+  "iot_class": "local_push",
+  "version": "0.1.0"
+}

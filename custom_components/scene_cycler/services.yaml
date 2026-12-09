@@ -1,0 +1,93 @@
+next_scene:
+  target:
+    entity:
+      integration: scene_cycler
+      domain: select
+  fields:
+    transition:
+      selector:
+        number:
+          min: 0
+          max: 300
+          step: 0.1
+          unit_of_measurement: s
+          mode: box
+previous_scene:
+  target:
+    entity:
+      integration: scene_cycler
+      domain: select
+  fields:
+    transition:
+      selector:
+        number:
+          min: 0
+          max: 300
+          step: 0.1
+          unit_of_measurement: s
+          mode: box
+go_to_scene:
+  target:
+    entity:
+      integration: scene_cycler
+      domain: select
+  fields:
+    scene:
+      required: true
+      selector:
+        entity:
+          domain: scene
+    transition:
+      selector:
+        number:
+          min: 0
+          max: 300
+          step: 0.1
+          unit_of_measurement: s
+          mode: box
+add_scene:
+  target:
+    entity:
+      integration: scene_cycler
+      domain: select
+  fields:
+    scene:
+      required: true
+      selector:
+        entity:
+          domain: scene
+    position:
+      selector:
+        number:
+          min: 1
+          max: 100
+          mode: box
+remove_scene:
+  target:
+    entity:
+      integration: scene_cycler
+      domain: select
+  fields:
+    scene:
+      required: true
+      selector:
+        entity:
+          domain: scene
+move_scene:
+  target:
+    entity:
+      integration: scene_cycler
+      domain: select
+  fields:
+    scene:
+      required: true
+      selector:
+        entity:
+          domain: scene
+    position:
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 100
+          mode: box

@@ -1,0 +1,153 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Add a scene cycle",
+        "description": "Choose scenes in the order they should be activated.",
+        "data": {
+          "name": "Name",
+          "scenes": "Scenes",
+          "start_over_lights": "Start over when all these lights are off (optional)",
+          "follow_scenes": "Follow scenes turned on elsewhere",
+          "transition": "Transition (optional)"
+        },
+        "data_description": {
+          "follow_scenes": "When a scene of this cycle is turned on by something else, continue from it.",
+          "transition": "Seconds to fade into each scene, for lights that support it. Actions can override it."
+        }
+      }
+    },
+    "error": {
+      "name_required": "Enter a name.",
+      "invalid_scenes": "Choose at least one scene, without duplicates."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Edit scene cycle",
+        "data": {
+          "name": "Name",
+          "scenes": "Scenes",
+          "start_over_lights": "Start over when all these lights are off (optional)",
+          "follow_scenes": "Follow scenes turned on elsewhere",
+          "transition": "Transition (optional)"
+        },
+        "data_description": {
+          "follow_scenes": "When a scene of this cycle is turned on by something else, continue from it.",
+          "transition": "Seconds to fade into each scene, for lights that support it. Actions can override it."
+        }
+      }
+    },
+    "error": {
+      "name_required": "Enter a name.",
+      "invalid_scenes": "Choose at least one scene, without duplicates."
+    }
+  },
+  "services": {
+    "next_scene": {
+      "name": "Next scene",
+      "description": "Activate the next scene in the targeted cycles.",
+      "fields": {
+        "transition": {
+          "name": "Transition",
+          "description": "Seconds to fade into the scene, for lights that support it. Overrides the cycle's transition."
+        }
+      }
+    },
+    "previous_scene": {
+      "name": "Previous scene",
+      "description": "Activate the previous scene in the targeted cycles.",
+      "fields": {
+        "transition": {
+          "name": "Transition",
+          "description": "Seconds to fade into the scene, for lights that support it. Overrides the cycle's transition."
+        }
+      }
+    },
+    "go_to_scene": {
+      "name": "Go to scene",
+      "description": "Activate a chosen scene in the targeted cycles and continue from it.",
+      "fields": {
+        "scene": {
+          "name": "Scene",
+          "description": "A scene in each targeted cycle."
+        },
+        "transition": {
+          "name": "Transition",
+          "description": "Seconds to fade into the scene, for lights that support it. Overrides the cycle's transition."
+        }
+      }
+    },
+    "add_scene": {
+      "name": "Add scene",
+      "description": "Add a scene to the targeted cycles. Only administrators can use this action.",
+      "fields": {
+        "scene": {
+          "name": "Scene",
+          "description": "The scene to add. It must exist and not be in the cycle yet."
+        },
+        "position": {
+          "name": "Position",
+          "description": "Place in the cycle, counting from 1. Leave empty to add it at the end."
+        }
+      }
+    },
+    "remove_scene": {
+      "name": "Remove scene",
+      "description": "Remove a scene from the targeted cycles. Only administrators can use this action.",
+      "fields": {
+        "scene": {
+          "name": "Scene",
+          "description": "A scene in each targeted cycle. A cycle keeps at least one scene."
+        }
+      }
+    },
+    "move_scene": {
+      "name": "Move scene",
+      "description": "Move a scene to another place in the targeted cycles. Only administrators can use this action.",
+      "fields": {
+        "scene": {
+          "name": "Scene",
+          "description": "A scene in each targeted cycle."
+        },
+        "position": {
+          "name": "Position",
+          "description": "New place in the cycle, counting from 1. Larger numbers move it to the end."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "scene_not_in_cycle": {
+      "message": "Scene {scene} is not in cycle {cycle}."
+    },
+    "scene_missing": {
+      "message": "Scene {scene} of cycle {cycle} does not exist. Restore it, or remove it from the cycle."
+    },
+    "option_not_found": {
+      "message": "Cycle {cycle} has no scene named {option}."
+    },
+    "activation_failed": {
+      "message": "Cycle {cycle} could not turn on its scene: {error}"
+    },
+    "scene_already_in_cycle": {
+      "message": "Scene {scene} is already in cycle {cycle}."
+    },
+    "last_scene": {
+      "message": "Scene {scene} is the only scene in cycle {cycle}. A cycle needs at least one scene."
+    },
+    "scene_not_found": {
+      "message": "Scene {scene} does not exist."
+    },
+    "no_cycle_targeted": {
+      "message": "Choose at least one Scene Cycler cycle."
+    }
+  },
+  "issues": {
+    "missing_scenes": {
+      "title": "Scene cycle {cycle} has missing scenes",
+      "description": "Scene cycle {cycle} uses scenes that do not exist: {scenes}. The cycle fails when it reaches them. Restore the scenes, or remove them from the cycle: in its Configure dialog under Settings → Devices & services → Scene Cycler, or with the Scene Cycler card's scene editing."
+    }
+  }
+}

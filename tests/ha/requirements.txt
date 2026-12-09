@@ -1,0 +1,2 @@
+# Home Assistant test harness for tests/ha. The newest release (2026-12-08) pins homeassistant 2026.10.4.
+pytest-homeassistant-custom-component==0.13.375

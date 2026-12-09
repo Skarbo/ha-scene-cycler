@@ -1,0 +1,107 @@
+"""Administrator actions that change a cycle's scene list: add, remove and move scenes."""
+
+import voluptuous as vol
+from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.service import async_extract_entity_ids, async_register_admin_service
+
+from . import cycle
+from .const import (
+    ATTR_POSITION, ATTR_SCENE, CONF_SCENES, DOMAIN,
+    SERVICE_ADD_SCENE, SERVICE_MOVE_SCENE, SERVICE_REMOVE_SCENE,
+)
+
+SCENE = vol.All(cv.entity_id, cv.entity_domain("scene"))
+POSITION = vol.All(vol.Coerce(int), vol.Range(min=1))
+
+# Cycle errors and their translation keys; each takes the scene and the cycle's title.
+ERRORS = (
+    (cycle.SceneNotInCycle, "scene_not_in_cycle"),
+    (cycle.SceneAlreadyInCycle, "scene_already_in_cycle"),
+    (cycle.LastScene, "last_scene"),
+)
+
+# Entry IDs whose reload an action runs itself; the update listener skips them.
+RELOADING = f"{DOMAIN}_reloading"
+
+
+def reloading(hass):
+    return hass.data.setdefault(RELOADING, set())
+
+
+def _add(hass, call):
+    scene = call.data[ATTR_SCENE]
+    if hass.states.get(scene) is None:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="scene_not_found", translation_placeholders={"scene": scene},
+        )
+    return lambda scenes: cycle.add_scene(scenes, scene, call.data.get(ATTR_POSITION))
+
+
+def _remove(hass, call):
+    return lambda scenes: cycle.remove_scene(scenes, call.data[ATTR_SCENE])
+
+
+def _move(hass, call):
+    return lambda scenes: cycle.move_scene(scenes, call.data[ATTR_SCENE], call.data[ATTR_POSITION])
+
+
+SERVICES = (
+    (SERVICE_ADD_SCENE, {vol.Required(ATTR_SCENE): SCENE, vol.Optional(ATTR_POSITION): POSITION}, _add),
+    (SERVICE_REMOVE_SCENE, {vol.Required(ATTR_SCENE): SCENE}, _remove),
+    (SERVICE_MOVE_SCENE, {vol.Required(ATTR_SCENE): SCENE, vol.Required(ATTR_POSITION): POSITION}, _move),
+)
+
+
+def async_register_manage_services(hass):
+    """Register the actions; Home Assistant refuses them for users who are not administrators."""
+    for service, fields, change in SERVICES:
+        async def handle(call, change=change):
+            await _async_change_scenes(hass, call, change(hass, call))
+        async_register_admin_service(hass, DOMAIN, service, handle, cv.make_entity_service_schema(fields))
+
+
+async def _async_targeted_entries(hass, call):
+    """The config entries of the targeted cycle selects, in a stable order without duplicates."""
+    registry = er.async_get(hass)
+    entries = {}
+    for entity_id in sorted(await async_extract_entity_ids(call)):
+        item = registry.async_get(entity_id)
+        if item is None or item.platform != DOMAIN or item.domain != "select" or not item.config_entry_id:
+            continue
+        entry = hass.config_entries.async_get_entry(item.config_entry_id)
+        if entry is not None:
+            entries[entry.entry_id] = entry
+    if not entries:
+        raise ServiceValidationError(translation_domain=DOMAIN, translation_key="no_cycle_targeted")
+    return list(entries.values())
+
+
+async def _async_change_scenes(hass, call, change):
+    """Apply change(scenes) to every targeted cycle, or to none if any cycle rejects it, then reload them.
+
+    The action reloads the cycles itself so it returns once they run with the new scenes; their
+    saved position is kept.
+    """
+    updates = []
+    for entry in await _async_targeted_entries(hass, call):
+        values = dict(entry.options or entry.data)
+        try:
+            scenes = change(list(values[CONF_SCENES]))
+        except cycle.CycleError as err:
+            key = next(key for error, key in ERRORS if isinstance(err, error))
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key=key,
+                translation_placeholders={"scene": err.scene, "cycle": entry.title},
+            ) from err
+        if scenes != values[CONF_SCENES]:
+            updates.append((entry, {**values, CONF_SCENES: scenes}))
+    pending = reloading(hass)
+    for entry, values in updates:
+        pending.add(entry.entry_id)
+        try:
+            hass.config_entries.async_update_entry(entry, options=values)
+            await hass.config_entries.async_reload(entry.entry_id)
+        finally:
+            pending.discard(entry.entry_id)

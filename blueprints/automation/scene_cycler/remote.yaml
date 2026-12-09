@@ -1,0 +1,74 @@
+blueprint:
+  name: Scene Cycler remote
+  description: >-
+    Step through a Scene Cycler cycle with a remote or button.
+    A press goes to the next scene, a long press to the previous scene, and a double press to the cycle's first scene.
+    For each kind of press, add the triggers your remote sends, for example its device triggers or events.
+    Leave a kind empty to not use it.
+  domain: automation
+  input:
+    cycle:
+      name: Cycle
+      description: The cycle's scene select.
+      selector:
+        entity:
+          filter:
+            - integration: scene_cycler
+              domain: select
+    press:
+      name: Press
+      description: Triggers that go to the next scene.
+      default: []
+      selector:
+        trigger: {}
+    long_press:
+      name: Long press
+      description: Triggers that go to the previous scene.
+      default: []
+      selector:
+        trigger: {}
+    double_press:
+      name: Double press
+      description: Triggers that go to the cycle's first scene.
+      default: []
+      selector:
+        trigger: {}
+
+mode: queued
+max: 10
+max_exceeded: silent
+
+triggers:
+  - triggers: !input press
+  - triggers: !input long_press
+  - triggers: !input double_press
+
+# Home Assistant merges the three trigger lists into one, in this order. trigger.idx is the position
+# in the merged list, so the list sizes tell which kind of press fired.
+variables:
+  press: !input press
+  long_press: !input long_press
+  cycle: !input cycle
+  index: "{{ trigger.idx | int }}"
+  first_scene: "{{ (state_attr(cycle, 'scene_entity_ids') or [none]) | first }}"
+
+actions:
+  - choose:
+      - conditions: "{{ index < press | count }}"
+        sequence:
+          - action: scene_cycler.next_scene
+            target:
+              entity_id: !input cycle
+      - conditions: "{{ index < (press | count) + (long_press | count) }}"
+        sequence:
+          - action: scene_cycler.previous_scene
+            target:
+              entity_id: !input cycle
+    default:
+      - condition: template
+        value_template: "{{ first_scene is not none }}"
+      - action: scene_cycler.go_to_scene
+        target:
+          entity_id: !input cycle
+        data:
+          scene: "{{ first_scene }}"

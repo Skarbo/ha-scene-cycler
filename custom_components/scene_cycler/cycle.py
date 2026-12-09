@@ -1,0 +1,186 @@
+"""Home Assistant-independent cycle behavior."""
+
+import asyncio
+
+
+class CycleError(ValueError):
+    """A scene the cycle cannot apply; scene holds its entity ID."""
+
+    def __init__(self, scene, message):
+        super().__init__(message)
+        self.scene = scene
+
+
+class SceneNotInCycle(CycleError):
+    def __init__(self, scene):
+        super().__init__(scene, f"Scene {scene} is not in this cycle")
+
+
+class SceneMissing(CycleError):
+    def __init__(self, scene):
+        super().__init__(scene, f"Scene {scene} is missing")
+
+
+class SceneAlreadyInCycle(CycleError):
+    def __init__(self, scene):
+        super().__init__(scene, f"Scene {scene} is already in this cycle")
+
+
+class LastScene(CycleError):
+    def __init__(self, scene):
+        super().__init__(scene, f"Scene {scene} is the cycle's only scene")
+
+
+def _index(scenes, position):
+    """0-based index for a 1-based position, clamped to the list; None means the end."""
+    if position is None:
+        return len(scenes)
+    return min(max(int(position), 1), len(scenes) + 1) - 1
+
+
+def add_scene(scenes, scene, position=None):
+    """Return scenes with scene inserted at a 1-based position (default: the end)."""
+    if scene in scenes:
+        raise SceneAlreadyInCycle(scene)
+    result = list(scenes)
+    result.insert(_index(result, position), scene)
+    return result
+
+
+def remove_scene(scenes, scene):
+    """Return scenes without scene; a cycle keeps at least one scene."""
+    if scene not in scenes:
+        raise SceneNotInCycle(scene)
+    if len(scenes) == 1:
+        raise LastScene(scene)
+    return [item for item in scenes if item != scene]
+
+
+def move_scene(scenes, scene, position):
+    """Return scenes with scene moved to a 1-based position, clamped to the list."""
+    if scene not in scenes:
+        raise SceneNotInCycle(scene)
+    result = [item for item in scenes if item != scene]
+    result.insert(_index(result, position), scene)
+    return result
+
+
+class SceneCycle:
+    """Serialize activations and remember only successfully applied scenes."""
+
+    def __init__(self, scenes, start_over_lights, last_scene, get_state, activate, save):
+        """start_over_lights() returns the light entity IDs to check at each Next (resolved then, so new
+        lights in a chosen area count)."""
+        self.scenes = scenes
+        self._start_over_lights = start_over_lights
+        self.last_scene = last_scene
+        self._get_state = get_state
+        self._activate = activate
+        self._save = save
+        self._lock = asyncio.Lock()
+        self._listeners = []
+
+    def add_listener(self, listener):
+        """Call listener() after the position changes; return a remover."""
+        self._listeners.append(listener)
+        return lambda: self._listeners.remove(listener) if listener in self._listeners else None
+
+    def _notify(self):
+        for listener in list(self._listeners):
+            listener()
+
+    async def next_scene(self, transition=None):
+        """Apply the next scene; leave progress intact if activation fails.
+
+        transition is passed to activate() as is (None means the cycle's default)."""
+        def choose():
+            if self.last_scene not in self.scenes or self._should_start_over():
+                return self.scenes[0]
+            return self.scenes[(self.scenes.index(self.last_scene) + 1) % len(self.scenes)]
+        return await self._apply(choose, transition)
+
+    def _should_start_over(self):
+        """True if at least one start-over light is on or off and none is on.
+
+        Lights in any other state (unavailable, unknown, missing) are ignored.
+        """
+        states = [self._get_state(light) for light in self._start_over_lights()]
+        known = [state for state in states if state in ("on", "off")]
+        return bool(known) and "on" not in known
+
+    async def previous_scene(self, transition=None):
+        """Apply the previous scene, wrapping to the last; start-over lights are ignored."""
+        def choose():
+            if self.last_scene not in self.scenes:
+                return self.scenes[-1]
+            return self.scenes[self.scenes.index(self.last_scene) - 1]
+        return await self._apply(choose, transition)
+
+    async def go_to_scene(self, scene, transition=None):
+        """Apply a scene from this cycle and continue from it."""
+        def choose():
+            if scene not in self.scenes:
+                raise SceneNotInCycle(scene)
+            return scene
+        return await self._apply(choose, transition)
+
+    async def follow(self, scene):
+        """Move to a scene of this cycle that was turned on elsewhere, without activating it.
+
+        Waits for an activation in progress; the cycle's own activation then already holds the
+        position, so following it changes nothing. Returns True if the position moved.
+        """
+        if scene not in self.scenes:
+            return False
+        async with self._lock:
+            if scene == self.last_scene:
+                return False
+            self.last_scene = scene
+            await self._save(scene)
+        self._notify()
+        return True
+
+    async def fill_unknown(self, activated):
+        """Set an unknown position to the most recently activated scene, without activating it.
+
+        activated maps scene entity IDs to their last activation time (comparable values, None if
+        never). Returns True if the position was set.
+        """
+        if self.last_scene in self.scenes:
+            return False
+        times = {scene: activated.get(scene) for scene in self.scenes}
+        known = [scene for scene in self.scenes if times[scene] is not None]
+        if not known:
+            return False
+        latest = max(known, key=times.get)
+        async with self._lock:
+            if self.last_scene in self.scenes:
+                return False
+            self.last_scene = latest
+            await self._save(latest)
+        self._notify()
+        return True
+
+    async def _apply(self, choose, transition):
+        """Activate choose()'s scene under the lock."""
+        async with self._lock:
+            scene = choose()
+            if self._get_state(scene) is None:
+                raise SceneMissing(scene)
+            await self._activate(scene, transition)
+            self.last_scene = scene
+            await self._save(scene)
+        self._notify()
+        return scene
+
+
+def scene_labels(scenes, get_name):
+    """Map each scene to a select label: its friendly name, with the entity ID appended to duplicates.
+
+    get_name(entity_id) returns the friendly name or None; scenes without one show their entity ID.
+    """
+    names = {scene: (get_name(scene) or scene) for scene in scenes}
+    counts = {}
+    for name in names.values():
+        counts[name] = counts.get(name, 0) + 1
+    return {scene: name if counts[name] == 1 else f"{name} ({scene})" for scene, name in names.items()}
