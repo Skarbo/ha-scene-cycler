@@ -8,7 +8,7 @@ from homeassistant.const import CONF_NAME
 from homeassistant.helpers import selector
 
 from .const import CONF_FOLLOW_SCENES, CONF_SCENES, CONF_START_OVER_LIGHTS, CONF_TRANSITION, DOMAIN
-from .cycle import prune_rules
+from .cycle import prune_rules, scene_labels
 
 
 def _suggest(values, key):
@@ -31,6 +31,12 @@ def _schema(values=None):
             {"number": {"min": 0, "max": 300, "step": 0.1, "unit_of_measurement": "s", "mode": "box"}}
         ),
     }
+    fields[vol.Optional("start_mode", default=values.get("start_mode", "default"))] = vol.In(
+        {"default": "First scene", "time": "Time slots", "illuminance": "Illuminance"}
+    )
+    fields[vol.Optional("illuminance_sensor", description=_suggest(values, "illuminance_sensor"))] = selector.selector(
+        {"entity": {"filter": [{"domain": "sensor", "device_class": "illuminance"}]}}
+    )
     return vol.Schema(fields)
 
 
@@ -43,58 +49,21 @@ def _errors(values):
     return {}
 
 
-class SceneCyclerConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
-    """Create an independently configured cycle."""
+class StartingRulesFlow:
+    """Edit starting-scene rules in either configuration flow."""
 
-    VERSION = 1
-    MINOR_VERSION = 4
-
-    async def async_step_user(self, user_input=None):
-        errors = _errors(user_input) if user_input is not None else {}
-        if user_input is not None and not errors:
-            user_input[CONF_NAME] = user_input[CONF_NAME].strip()
-            return self.async_create_entry(title=user_input[CONF_NAME], data=user_input)
-        return self.async_show_form(step_id="user", data_schema=_schema(user_input), errors=errors)
-
-    @staticmethod
-    def async_get_options_flow(config_entry):
-        return SceneCyclerOptionsFlow()
-
-
-class SceneCyclerOptionsFlow(config_entries.OptionsFlow):
-    """Edit the cycle while preserving its entry ID."""
-
-    async def async_step_init(self, user_input=None):
-        errors = _errors(user_input) if user_input is not None else {}
-        if user_input is not None and not errors:
-            user_input[CONF_NAME] = user_input[CONF_NAME].strip()
-            old = self.config_entry.options or self.config_entry.data
-            self.values = prune_rules({**old, **user_input}, user_input[CONF_SCENES])
-            for key in (CONF_START_OVER_LIGHTS, CONF_TRANSITION):
-                if key not in user_input:
-                    self.values.pop(key, None)
-            self.values["start_mode"] = user_input.get("start_mode", "default")
-            if self.values["start_mode"] != "default":
-                return await self.async_step_rules()
-            return self._finish()
-        values = user_input if user_input is not None else (self.config_entry.options or self.config_entry.data)
-        fields = dict(_schema(values).schema)
-        fields[vol.Optional("start_mode", default=values.get("start_mode", "default"))] = vol.In(
-            {"default": "First scene", "time": "Time slots", "illuminance": "Illuminance"}
-        )
-        return self.async_show_form(step_id="init", data_schema=vol.Schema(fields), errors=errors)
-
-    def _finish(self):
-        self.hass.config_entries.async_update_entry(self.config_entry, title=self.values[CONF_NAME])
-        if self.values.get("start_mode") == "default":
-            self.values.pop("start_mode", None)
-        return self.async_create_entry(data=self.values)
+    def _scene_labels(self):
+        def name(entity_id):
+            state = self.hass.states.get(entity_id)
+            return state.name if state else None
+        return scene_labels(self.values[CONF_SCENES], name)
 
     async def async_step_rules(self, user_input=None):
         mode = self.values["start_mode"]
         rules = self.values.get(f"{mode}_rules", [])
+        labels = self._scene_labels()
         summary = "\n".join(
-            f"{rule.get('time', rule.get('minimum'))}: {rule['scene']}" for rule in rules
+            f"{rule.get('time', rule.get('minimum'))}: {labels.get(rule['scene'], rule['scene'])}" for rule in rules
         ) or "No rules"
         options = ["add_rule"]
         if rules:
@@ -127,8 +96,14 @@ class SceneCyclerOptionsFlow(config_entries.OptionsFlow):
         )
         return self.async_show_form(step_id="add_rule", data_schema=vol.Schema({
             vol.Required(key): field,
-            vol.Required("scene"): vol.In({scene: scene for scene in self.values[CONF_SCENES]}),
-        }), errors=errors)
+            vol.Required("scene"): vol.In(self._scene_labels()),
+        }), errors=errors, description_placeholders={
+            "example": (
+                "For example: 0 lx Nightlight, 50 lx Relax, 300 lx Energize. "
+                "The highest minimum at or below the reading wins."
+                if mode == "illuminance" else "The scene applies until the next start time."
+            )
+        })
 
     async def async_step_remove_rule(self, user_input=None):
         mode = self.values["start_mode"]
@@ -136,7 +111,8 @@ class SceneCyclerOptionsFlow(config_entries.OptionsFlow):
         if user_input is not None:
             rules.pop(int(user_input["rule"]))
             return await self.async_step_rules()
-        choices = {str(i): f"{rule.get('time', rule.get('minimum'))}: {rule['scene']}" for i, rule in enumerate(rules)}
+        labels = self._scene_labels()
+        choices = {str(i): f"{rule.get('time', rule.get('minimum'))}: {labels.get(rule['scene'], rule['scene'])}" for i, rule in enumerate(rules)}
         return self.async_show_form(step_id="remove_rule", data_schema=vol.Schema({vol.Required("rule"): vol.In(choices)}))
 
     async def async_step_sensor(self, user_input=None):
@@ -150,6 +126,55 @@ class SceneCyclerOptionsFlow(config_entries.OptionsFlow):
         }))
 
     async def async_step_finish_rules(self, user_input=None):
-        if self.values["start_mode"] == "illuminance" and not self.values.get("illuminance_sensor"):
-            return await self.async_step_sensor()
         return self._finish()
+
+
+class SceneCyclerConfigFlow(StartingRulesFlow, config_entries.ConfigFlow, domain=DOMAIN):
+    """Create an independently configured cycle."""
+
+    VERSION = 1
+    MINOR_VERSION = 4
+
+    async def async_step_user(self, user_input=None):
+        errors = _errors(user_input) if user_input is not None else {}
+        if user_input is not None and not errors:
+            user_input[CONF_NAME] = user_input[CONF_NAME].strip()
+            self.values = user_input
+            if self.values.get("start_mode", "default") != "default":
+                return await self.async_step_rules()
+            return self._finish()
+        return self.async_show_form(step_id="user", data_schema=_schema(user_input), errors=errors)
+
+    def _finish(self):
+        if self.values.get("start_mode") == "default":
+            self.values.pop("start_mode", None)
+        return self.async_create_entry(title=self.values[CONF_NAME], data=self.values)
+
+    @staticmethod
+    def async_get_options_flow(config_entry):
+        return SceneCyclerOptionsFlow()
+
+
+class SceneCyclerOptionsFlow(StartingRulesFlow, config_entries.OptionsFlow):
+    """Edit the cycle while preserving its entry ID."""
+
+    async def async_step_init(self, user_input=None):
+        errors = _errors(user_input) if user_input is not None else {}
+        if user_input is not None and not errors:
+            user_input[CONF_NAME] = user_input[CONF_NAME].strip()
+            old = self.config_entry.options or self.config_entry.data
+            self.values = prune_rules({**old, **user_input}, user_input[CONF_SCENES])
+            for key in (CONF_START_OVER_LIGHTS, CONF_TRANSITION, "illuminance_sensor"):
+                if key not in user_input:
+                    self.values.pop(key, None)
+            if self.values.get("start_mode", "default") != "default":
+                return await self.async_step_rules()
+            return self._finish()
+        values = user_input if user_input is not None else (self.config_entry.options or self.config_entry.data)
+        return self.async_show_form(step_id="init", data_schema=_schema(values), errors=errors)
+
+    def _finish(self):
+        self.hass.config_entries.async_update_entry(self.config_entry, title=self.values[CONF_NAME])
+        if self.values.get("start_mode") == "default":
+            self.values.pop("start_mode", None)
+        return self.async_create_entry(data=self.values)

@@ -31,12 +31,12 @@ Create at least one scene under **Settings → Automations & scenes → Scenes**
 
 1. Go to **Settings → Devices & services → Add integration** and select **Scene Cycler**.
 2. Name your cycle and select its scenes in order.
-3. Optionally choose start-over lights and a transition time.
-4. Submit the form. To edit the cycle later, open its integration entry and select **Configure** (the gear icon).
+3. Optionally choose start-over lights, a transition time, a starting-scene mode, and an illuminance sensor.
+4. Submit the form. If you chose time or illuminance, add rules and save the cycle. To edit it later, open its integration entry and select **Configure** (the gear icon).
 
-To choose a starting scene by time or light level, open the cycle's **Configure** dialog and select **Time slots** or **Illuminance** under **Starting scene**. Add rules, then save the cycle. To change a rule, remove it and add a replacement. Illuminance also needs an illuminance sensor reporting lux.
+To choose a starting scene by time or light level, select **Time slots** or **Illuminance** under **Starting scene**. Add rules, then save the cycle. To change a rule, remove it and add a replacement. Illuminance uses the selected sensor when it reports lux; without a valid reading, the first scene is used.
 
-Time rules start at the chosen time and last until the next rule. The last rule wraps through midnight. Illuminance rules set the minimum lux for a scene; the highest matching minimum wins. If the reading is unavailable or below every minimum, the first scene is used. An empty rule list also uses the first scene.
+Time rules start at the chosen time and last until the next rule. The last rule wraps through midnight. Illuminance rules set the minimum lux for a scene; the highest matching minimum wins. For example, 0 lx could select Nightlight, 50 lx Relax, and 300 lx Energize. If the reading is unavailable or below every minimum, the first scene is used. An empty rule list also uses the first scene.
 
 Next and Previous use the starting scene when all selected start-over lights are off or the cycle has no known position. Subsequent presses follow the normal scene order. Changing time or illuminance alone never activates a scene. Removing a scene from the cycle removes its rules. Without a starting-scene mode, existing Next and Previous behavior stays unchanged.
 
