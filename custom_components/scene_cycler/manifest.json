@@ -1,13 +1,16 @@
 {
   "domain": "scene_cycler",
   "name": "Scene Cycler",
-  "codeowners": [],
+  "codeowners": [
+    "@Skarbo"
+  ],
   "config_flow": true,
   "dependencies": [
     "frontend",
     "http"
   ],
-  "documentation": "https://www.home-assistant.io/integrations/scene/",
+  "documentation": "https://github.com/Skarbo/ha-scene-cycler",
   "iot_class": "local_push",
-  "version": "0.1.0"
+  "version": "0.1.0",
+  "issue_tracker": "https://github.com/Skarbo/ha-scene-cycler/issues"
 }
