@@ -31,9 +31,13 @@ def _schema(values=None):
             {"number": {"min": 0, "max": 300, "step": 0.1, "unit_of_measurement": "s", "mode": "box"}}
         ),
     }
-    fields[vol.Optional("start_mode", default=values.get("start_mode", "default"))] = vol.In(
-        {"default": "First scene", "time": "Time slots", "illuminance": "Illuminance"}
-    )
+    fields[vol.Optional("start_mode", default=values.get("start_mode", "default"))] = selector.selector({
+        "select": {"mode": "dropdown", "options": [
+            {"value": "default", "label": "Scene cycle"},
+            {"value": "time", "label": "Time-based light"},
+            {"value": "illuminance", "label": "Illuminance-based light"},
+        ]}
+    })
     fields[vol.Optional("illuminance_sensor", description=_suggest(values, "illuminance_sensor"))] = selector.selector(
         {"entity": {"filter": [{"domain": "sensor", "device_class": "illuminance"}]}}
     )
@@ -62,9 +66,19 @@ class StartingRulesFlow:
         mode = self.values["start_mode"]
         rules = self.values.get(f"{mode}_rules", [])
         labels = self._scene_labels()
-        summary = "\n".join(
-            f"{rule.get('time', rule.get('minimum'))}: {labels.get(rule['scene'], rule['scene'])}" for rule in rules
-        ) or "No rules"
+        if mode == "time" and rules:
+            ordered = sorted(rules, key=lambda rule: rule["time"])
+            def display_time(value):
+                return value[:5] if value.endswith(":00") else value
+            summary = "\n\n".join(
+                f"**{display_time(rule['time'])}** — {labels.get(rule['scene'], rule['scene'])}  \n"
+                f"Until {display_time(ordered[(index + 1) % len(ordered)]['time'])}"
+                for index, rule in enumerate(ordered)
+            )
+        else:
+            summary = "\n".join(
+                f"{rule['minimum']} lx: {labels.get(rule['scene'], rule['scene'])}" for rule in rules
+            ) or "No rules"
         options = ["add_rule"]
         if rules:
             options.append("remove_rule")
@@ -97,13 +111,7 @@ class StartingRulesFlow:
         return self.async_show_form(step_id="add_rule", data_schema=vol.Schema({
             vol.Required(key): field,
             vol.Required("scene"): vol.In(self._scene_labels()),
-        }), errors=errors, description_placeholders={
-            "example": (
-                "For example: 0 lx Nightlight, 50 lx Relax, 300 lx Energize. "
-                "The highest minimum at or below the reading wins."
-                if mode == "illuminance" else "The scene applies until the next start time."
-            )
-        })
+        }), errors=errors)
 
     async def async_step_remove_rule(self, user_input=None):
         mode = self.values["start_mode"]

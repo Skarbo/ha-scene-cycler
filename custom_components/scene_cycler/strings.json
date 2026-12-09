@@ -37,7 +37,10 @@
           "minimum": "Minimum illuminance",
           "scene": "Scene"
         },
-        "description": "{example}"
+        "data_description": {
+          "minimum": "For example: 0 lx Nightlight, 50 lx Relax, 300 lx Energize. The highest minimum at or below the reading wins.",
+          "time": "The scene applies until the next start time."
+        }
       },
       "remove_rule": {
         "title": "Remove starting scene rule",
@@ -96,7 +99,10 @@
           "minimum": "Minimum illuminance",
           "scene": "Scene"
         },
-        "description": "{example}"
+        "data_description": {
+          "minimum": "For example: 0 lx Nightlight, 50 lx Relax, 300 lx Energize. The highest minimum at or below the reading wins.",
+          "time": "The scene applies until the next start time."
+        }
       },
       "remove_rule": {
         "title": "Remove starting scene rule",

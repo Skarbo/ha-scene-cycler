@@ -148,9 +148,17 @@ async def test_creation_with_time_rules_uses_scene_names(hass):
     assert choices.container == {"scene.a": "Night", "scene.b": "Relax"}
     result = await hass.config_entries.flow.async_configure(flow, {"time": "07:00:00", "scene": "scene.b"})
     assert "Relax" in result["description_placeholders"]["rules"]
+    assert "07:00" in result["description_placeholders"]["rules"]
+    assert "Until 07:00" in result["description_placeholders"]["rules"]
+    result = await hass.config_entries.flow.async_configure(flow, {"next_step_id": "add_rule"})
+    result = await hass.config_entries.flow.async_configure(flow, {"time": "20:00:00", "scene": "scene.a"})
+    assert "Until 20:00" in result["description_placeholders"]["rules"]
+    assert "Until 07:00" in result["description_placeholders"]["rules"]
     result = await hass.config_entries.flow.async_configure(flow, {"next_step_id": "finish_rules"})
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["data"]["time_rules"] == [{"time": "07:00:00", "scene": "scene.b"}]
+    assert result["data"]["time_rules"] == [
+        {"time": "07:00:00", "scene": "scene.b"}, {"time": "20:00:00", "scene": "scene.a"},
+    ]
     assert result["data"]["illuminance_sensor"] == "sensor.lux"
 
 
@@ -159,7 +167,6 @@ async def test_creation_illuminance_sensor_optional(hass):
     flow = result["flow_id"]
     result = await hass.config_entries.flow.async_configure(flow, {"name": "Cycle", "scenes": SCENES, "start_mode": "illuminance"})
     result = await hass.config_entries.flow.async_configure(flow, {"next_step_id": "add_rule"})
-    assert "50 lx Relax" in result["description_placeholders"]["example"]
     result = await hass.config_entries.flow.async_configure(flow, {"minimum": 50, "scene": "scene.b"})
     result = await hass.config_entries.flow.async_configure(flow, {"next_step_id": "finish_rules"})
     assert result["type"] is FlowResultType.CREATE_ENTRY
