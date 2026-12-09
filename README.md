@@ -34,7 +34,7 @@ Create at least one scene under **Settings → Automations & scenes → Scenes**
 3. Optionally choose start-over lights, a transition time, a starting-scene mode, and an illuminance sensor.
 4. Submit the form. If you chose time or illuminance, add rules and save the cycle. To edit it later, open its integration entry and select **Configure** (the gear icon).
 
-To choose a starting scene by time or light level, select **Time-based light** or **Illuminance-based light** under **Starting scene**. Add rules, then save the cycle. To change a rule, remove it and add a replacement. Illuminance uses the selected sensor when it reports lux; without a valid reading, the first scene is used.
+To choose a starting scene by time or light level, select **Time-based** or **Illuminance-based** under **Mode**. Add rules, then save the cycle. You can edit or remove rules later. Illuminance uses the selected sensor when it reports lux; without a valid reading, the first scene is used. **Advanced** contains scene following and transition settings.
 
 Time rules start at the chosen time and last until the next rule. The last rule wraps through midnight. Illuminance rules set the minimum lux for a scene; the highest matching minimum wins. For example, 0 lx could select Nightlight, 50 lx Relax, and 300 lx Energize. If the reading is unavailable or below every minimum, the first scene is used. An empty rule list also uses the first scene.
 

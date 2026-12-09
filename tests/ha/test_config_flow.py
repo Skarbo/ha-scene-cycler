@@ -20,7 +20,7 @@ async def test_user_flow_creates_cycle(hass):
     assert result["type"] is FlowResultType.FORM and result["step_id"] == "user"
     target = {"area_id": ["bedroom"]}
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {"name": "  Evening  ", "scenes": SCENES, "start_over_lights": target, "transition": 2},
+        result["flow_id"], {"name": "  Evening  ", "scenes": SCENES, "start_over_lights": target, "advanced": {"transition": 2}},
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == "Evening"
@@ -68,12 +68,14 @@ async def test_options_flow_edits_cycle_and_reloads(hass):
     result = await hass.config_entries.options.async_init(entry.entry_id)
     assert result["type"] is FlowResultType.FORM and result["step_id"] == "init"
     assert suggested(result, "start_over_lights") == {"entity_id": ["light.desk"]}
-    assert suggested(result, "transition") == 2
+    advanced = result["data_schema"].schema[next(key for key in result["data_schema"].schema if key == "advanced")]
+    field = next(field for field in advanced.schema.schema if field == "transition")
+    assert field.description["suggested_value"] == 2
     assert result["data_schema"]({})["name"] == "Cycle"
 
     # Clearing the optional fields removes them instead of bringing back the saved values.
     result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {"name": " Renamed ", "scenes": ["scene.b", "scene.a"], "follow_scenes": False},
+        result["flow_id"], {"name": " Renamed ", "scenes": ["scene.b", "scene.a"], "advanced": {"follow_scenes": False}},
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
@@ -91,7 +93,9 @@ async def test_options_flow_starts_from_options_and_reports_errors(hass):
     )
     result = await hass.config_entries.options.async_init(entry.entry_id)
     assert result["data_schema"]({})["scenes"] == ["scene.c"]
-    assert suggested(result, "transition") == 1.5
+    advanced = result["data_schema"].schema[next(key for key in result["data_schema"].schema if key == "advanced")]
+    field = next(field for field in advanced.schema.schema if field == "transition")
+    assert field.description["suggested_value"] == 1.5
     result = await hass.config_entries.options.async_configure(result["flow_id"], {"name": "Edited", "scenes": []})
     assert result["type"] is FlowResultType.FORM and result["errors"] == {"base": "invalid_scenes"}
     assert entry.options["scenes"] == ["scene.c"]
@@ -171,3 +175,33 @@ async def test_creation_illuminance_sensor_optional(hass):
     result = await hass.config_entries.flow.async_configure(flow, {"next_step_id": "finish_rules"})
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert "illuminance_sensor" not in result["data"]
+
+
+async def test_edit_rule_preserves_rule_on_duplicate_and_saves_change(hass):
+    entry = await setup_entry(hass, {"name": "Cycle", "scenes": SCENES}, {
+        "name": "Cycle", "scenes": SCENES, "start_mode": "time",
+        "time_rules": [{"time": "07:00:00", "scene": "scene.a"}, {"time": "20:00:00", "scene": "scene.b"}],
+    })
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    flow = result["flow_id"]
+    await hass.config_entries.options.async_configure(flow, {"name": "Cycle", "scenes": SCENES, "start_mode": "time"})
+    result = await hass.config_entries.options.async_configure(flow, {"next_step_id": "edit_rule"})
+    result = await hass.config_entries.options.async_configure(flow, {"rule": "0"})
+    assert result["step_id"] == "edit_rule_details"
+    result = await hass.config_entries.options.async_configure(flow, {"time": "20:00:00", "scene": "scene.a"})
+    assert result["errors"] == {"base": "duplicate_rule"}
+    result = await hass.config_entries.options.async_configure(flow, {"time": "08:00:00", "scene": "scene.b"})
+    assert result["step_id"] == "rules"
+    await hass.config_entries.options.async_configure(flow, {"next_step_id": "finish_rules"})
+    assert entry.options["time_rules"] == [
+        {"time": "08:00:00", "scene": "scene.b"}, {"time": "20:00:00", "scene": "scene.b"},
+    ]
+
+
+async def test_collapsed_advanced_preserves_follow_setting(hass):
+    entry = await setup_entry(hass, {"name": "Cycle", "scenes": SCENES, "follow_scenes": False, "transition": 2})
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"name": "Cycle", "scenes": SCENES})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options["follow_scenes"] is False
+    assert entry.options["transition"] == 2
