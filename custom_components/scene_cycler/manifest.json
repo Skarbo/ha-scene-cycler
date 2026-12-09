@@ -11,6 +11,6 @@
   ],
   "documentation": "https://github.com/Skarbo/ha-scene-cycler",
   "iot_class": "local_push",
-  "version": "0.1.0",
-  "issue_tracker": "https://github.com/Skarbo/ha-scene-cycler/issues"
+  "issue_tracker": "https://github.com/Skarbo/ha-scene-cycler/issues",
+  "version": "0.1.0"
 }
