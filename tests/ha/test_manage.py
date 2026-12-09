@@ -112,3 +112,13 @@ async def test_administrators_only(hass, hass_admin_user, hass_read_only_user):
     assert entry.runtime_data.scenes == ["scene.a", "scene.b"]
     await call(hass, "add_scene", context=Context(user_id=hass_admin_user.id), scene="scene.c")
     assert entry.runtime_data.scenes == ["scene.a", "scene.b", "scene.c"]
+
+async def test_remove_scene_removes_start_rules(hass):
+    entry = await setup(hass, options={
+        "name": "Evening", "scenes": ["scene.a", "scene.b"], "start_mode": "time",
+        "time_rules": [{"time": "07:00:00", "scene": "scene.a"}, {"time": "20:00:00", "scene": "scene.b"}],
+        "illuminance_rules": [{"minimum": 50, "scene": "scene.a"}],
+    })
+    await call(hass, "remove_scene", scene="scene.a")
+    assert entry.options["time_rules"] == [{"time": "20:00:00", "scene": "scene.b"}]
+    assert entry.options["illuminance_rules"] == []

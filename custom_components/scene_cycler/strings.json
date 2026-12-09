@@ -31,17 +31,51 @@
           "scenes": "Scenes",
           "start_over_lights": "Start over when all these lights are off (optional)",
           "follow_scenes": "Follow scenes turned on elsewhere",
-          "transition": "Transition (optional)"
+          "transition": "Transition (optional)",
+          "start_mode": "Starting scene"
         },
         "data_description": {
           "follow_scenes": "When a scene of this cycle is turned on by something else, continue from it.",
-          "transition": "Seconds to fade into each scene, for lights that support it. Actions can override it."
+          "transition": "Seconds to fade into each scene, for lights that support it. Actions can override it.",
+          "start_mode": "Choose how to start when lights are off or the cycle has no known position."
+        }
+      },
+      "rules": {
+        "title": "Starting scene rules",
+        "description": "Rules:\n{rules}",
+        "menu_options": {
+          "add_rule": "Add rule",
+          "remove_rule": "Remove rule",
+          "sensor": "Choose illuminance sensor",
+          "finish_rules": "Save cycle"
+        }
+      },
+      "add_rule": {
+        "title": "Add starting scene rule",
+        "data": {
+          "time": "Start time",
+          "minimum": "Minimum illuminance",
+          "scene": "Scene"
+        }
+      },
+      "remove_rule": {
+        "title": "Remove starting scene rule",
+        "data": {
+          "rule": "Rule"
+        }
+      },
+      "sensor": {
+        "title": "Choose illuminance sensor",
+        "data": {
+          "illuminance_sensor": "Illuminance sensor"
         }
       }
     },
     "error": {
       "name_required": "Enter a name.",
-      "invalid_scenes": "Choose at least one scene, without duplicates."
+      "invalid_scenes": "Choose at least one scene, without duplicates.",
+      "duplicate_rule": "A rule already uses this value.",
+      "invalid_threshold": "Enter a non-negative finite lux value."
     }
   },
   "services": {

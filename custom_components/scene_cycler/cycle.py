@@ -1,6 +1,40 @@
 """Home Assistant-independent cycle behavior."""
 
 import asyncio
+import math
+
+
+def starting_scene(mode, rules, scenes, now=None, illuminance=None):
+    """Choose a configured start scene, falling back to the first scene."""
+    rules = [rule for rule in rules if rule["scene"] in scenes]
+    if not rules:
+        return scenes[0]
+    if mode == "time":
+        current = now.hour * 3600 + now.minute * 60 + now.second
+        def key(rule):
+            parts = [int(part) for part in rule["time"].split(":")]
+            return parts[0] * 3600 + parts[1] * 60 + (parts[2] if len(parts) > 2 else 0)
+        ordered = sorted(rules, key=key)
+        return next((rule["scene"] for rule in reversed(ordered) if key(rule) <= current), ordered[-1]["scene"])
+    if mode == "illuminance":
+        try:
+            value = float(illuminance)
+        except (TypeError, ValueError):
+            return scenes[0]
+        if not math.isfinite(value) or value < 0:
+            return scenes[0]
+        matching = [rule for rule in rules if rule["minimum"] <= value]
+        return max(matching, key=lambda rule: rule["minimum"])["scene"] if matching else scenes[0]
+    return scenes[0]
+
+
+def prune_rules(values, scenes):
+    """Remove rules for scenes no longer in the cycle."""
+    result = dict(values)
+    for key in ("time_rules", "illuminance_rules"):
+        if key in result:
+            result[key] = [rule for rule in result[key] if rule["scene"] in scenes]
+    return result
 
 
 class CycleError(ValueError):
@@ -68,7 +102,7 @@ def move_scene(scenes, scene, position):
 class SceneCycle:
     """Serialize activations and remember only successfully applied scenes."""
 
-    def __init__(self, scenes, start_over_lights, last_scene, get_state, activate, save):
+    def __init__(self, scenes, start_over_lights, last_scene, get_state, activate, save, choose_start=None):
         """start_over_lights() returns the light entity IDs to check at each Next (resolved then, so new
         lights in a chosen area count)."""
         self.scenes = scenes
@@ -77,6 +111,7 @@ class SceneCycle:
         self._get_state = get_state
         self._activate = activate
         self._save = save
+        self._choose_start = choose_start
         self._lock = asyncio.Lock()
         self._listeners = []
 
@@ -95,7 +130,7 @@ class SceneCycle:
         transition is passed to activate() as is (None means the cycle's default)."""
         def choose():
             if self.last_scene not in self.scenes or self._should_start_over():
-                return self.scenes[0]
+                return self._choose_start() if self._choose_start else self.scenes[0]
             return self.scenes[(self.scenes.index(self.last_scene) + 1) % len(self.scenes)]
         return await self._apply(choose, transition)
 
@@ -111,6 +146,8 @@ class SceneCycle:
     async def previous_scene(self, transition=None):
         """Apply the previous scene, wrapping to the last; start-over lights are ignored."""
         def choose():
+            if self._choose_start and (self.last_scene not in self.scenes or self._should_start_over()):
+                return self._choose_start()
             if self.last_scene not in self.scenes:
                 return self.scenes[-1]
             return self.scenes[self.scenes.index(self.last_scene) - 1]

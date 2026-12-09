@@ -6,7 +6,7 @@ Cycle through your Home Assistant scenes in the order you choose. Use a dashboar
 
 - Create separate cycles for different rooms.
 - Pick a scene directly, or use Previous and Next.
-- Start from the first scene when selected lights are off.
+- Start from a scene chosen by time or illuminance when selected lights are off.
 - Keep the cycle in sync when a scene is activated elsewhere.
 
 ## Install
@@ -33,6 +33,12 @@ Create at least one scene under **Settings → Automations & scenes → Scenes**
 2. Name your cycle and select its scenes in order.
 3. Optionally choose start-over lights and a transition time.
 4. Submit the form. To edit the cycle later, open its integration entry and select **Configure** (the gear icon).
+
+To choose a starting scene by time or light level, open the cycle's **Configure** dialog and select **Time slots** or **Illuminance** under **Starting scene**. Add rules, then save the cycle. To change a rule, remove it and add a replacement. Illuminance also needs an illuminance sensor reporting lux.
+
+Time rules start at the chosen time and last until the next rule. The last rule wraps through midnight. Illuminance rules set the minimum lux for a scene; the highest matching minimum wins. If the reading is unavailable or below every minimum, the first scene is used. An empty rule list also uses the first scene.
+
+Next and Previous use the starting scene when all selected start-over lights are off or the cycle has no known position. Subsequent presses follow the normal scene order. Changing time or illuminance alone never activates a scene. Removing a scene from the cycle removes its rules. Without a starting-scene mode, existing Next and Previous behavior stays unchanged.
 
 ![Scene Cycler setup form](docs/images/setup.png)
 

@@ -69,3 +69,19 @@ async def test_missing_scene_raises_issue(hass):
     await hass.config_entries.async_remove(entry2.entry_id)
     await hass.async_block_till_done()
     assert ir.async_get(hass).async_get_issue(DOMAIN, f"missing_scenes_{entry2.entry_id}") is None
+
+async def test_illuminance_start_uses_live_sensor_and_fallback(hass):
+    calls = async_mock_service(hass, "scene", "turn_on")
+    hass.states.async_set("sensor.test_lux", "80", {"unit_of_measurement": "lx"})
+    entry = await setup(hass, start_mode="illuminance", illuminance_sensor="sensor.test_lux",
+                        illuminance_rules=[{"minimum": 50, "scene": "scene.b"}], follow_scenes=False)
+    await hass.services.async_call(DOMAIN, "previous_scene", {"entity_id": SELECT}, blocking=True)
+    assert calls[-1].data["entity_id"] == "scene.b"
+    entry.runtime_data.last_scene = None
+    hass.states.async_set("sensor.test_lux", "unavailable", {"unit_of_measurement": "lx"})
+    await hass.services.async_call(DOMAIN, "next_scene", {"entity_id": SELECT}, blocking=True)
+    assert calls[-1].data["entity_id"] == "scene.a"
+    entry.runtime_data.last_scene = None
+    hass.states.async_set("sensor.test_lux", "80", {"unit_of_measurement": "other"})
+    await hass.services.async_call(DOMAIN, "next_scene", {"entity_id": SELECT}, blocking=True)
+    assert calls[-1].data["entity_id"] == "scene.a"

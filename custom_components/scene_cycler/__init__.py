@@ -20,7 +20,7 @@ from .const import (
     SERVICE_GO_TO_SCENE, SERVICE_NEXT_SCENE, SERVICE_PREVIOUS_SCENE,
 )
 from .card import async_register_card
-from .cycle import SceneCycle
+from .cycle import SceneCycle, starting_scene
 from .entity import device_info
 from .manage import async_register_manage_services, reloading
 
@@ -99,7 +99,17 @@ async def async_setup_entry(hass, entry):
     async def save(scene):
         await store.async_save({"last_scene": scene})
 
-    cycle = SceneCycle(values[CONF_SCENES], start_over_lights, saved.get("last_scene"), state, activate, save)
+    mode = values.get("start_mode", "default")
+
+    def choose_start():
+        sensor = hass.states.get(values.get("illuminance_sensor", ""))
+        reading = sensor.state if sensor and sensor.attributes.get("unit_of_measurement") == "lx" else None
+        return starting_scene(mode, values.get(f"{mode}_rules", []), values[CONF_SCENES], dt_util.now(), reading)
+
+    cycle = SceneCycle(
+        values[CONF_SCENES], start_over_lights, saved.get("last_scene"), state, activate, save,
+        choose_start if mode in ("time", "illuminance") else None,
+    )
     entry.runtime_data = cycle
     if values.get(CONF_FOLLOW_SCENES, True):
         _follow_scenes(hass, entry, cycle)

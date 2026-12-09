@@ -95,3 +95,40 @@ async def test_options_flow_starts_from_options_and_reports_errors(hass):
     result = await hass.config_entries.options.async_configure(result["flow_id"], {"name": "Edited", "scenes": []})
     assert result["type"] is FlowResultType.FORM and result["errors"] == {"base": "invalid_scenes"}
     assert entry.options["scenes"] == ["scene.c"]
+
+async def test_time_rules_flow_and_scene_removal(hass):
+    entry = await setup_entry(hass, {"name": "Cycle", "scenes": SCENES})
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    flow = result["flow_id"]
+    result = await hass.config_entries.options.async_configure(flow, {"name": "Cycle", "scenes": SCENES, "start_mode": "time"})
+    assert result["step_id"] == "rules"
+    result = await hass.config_entries.options.async_configure(flow, {"next_step_id": "add_rule"})
+    assert result["step_id"] == "add_rule"
+    result = await hass.config_entries.options.async_configure(flow, {"time": "07:00:00", "scene": "scene.b"})
+    assert result["step_id"] == "rules"
+    result = await hass.config_entries.options.async_configure(flow, {"next_step_id": "add_rule"})
+    result = await hass.config_entries.options.async_configure(flow, {"time": "07:00:00", "scene": "scene.a"})
+    assert result["errors"] == {"base": "duplicate_rule"}
+    result = await hass.config_entries.options.async_configure(flow, {"time": "20:00:00", "scene": "scene.a"})
+    result = await hass.config_entries.options.async_configure(flow, {"next_step_id": "finish_rules"})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert len(entry.options["time_rules"]) == 2
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"name": "Cycle", "scenes": ["scene.a"], "start_mode": "time"})
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "finish_rules"})
+    assert entry.options["time_rules"] == [{"time": "20:00:00", "scene": "scene.a"}]
+
+
+async def test_illuminance_rules_flow(hass):
+    entry = await setup_entry(hass, {"name": "Cycle", "scenes": SCENES})
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    flow = result["flow_id"]
+    result = await hass.config_entries.options.async_configure(flow, {"name": "Cycle", "scenes": SCENES, "start_mode": "illuminance"})
+    result = await hass.config_entries.options.async_configure(flow, {"next_step_id": "add_rule"})
+    result = await hass.config_entries.options.async_configure(flow, {"minimum": 50, "scene": "scene.b"})
+    result = await hass.config_entries.options.async_configure(flow, {"next_step_id": "finish_rules"})
+    assert result["step_id"] == "sensor"
+    result = await hass.config_entries.options.async_configure(flow, {"illuminance_sensor": "sensor.lux"})
+    result = await hass.config_entries.options.async_configure(flow, {"next_step_id": "finish_rules"})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options["illuminance_rules"] == [{"minimum": 50, "scene": "scene.b"}]

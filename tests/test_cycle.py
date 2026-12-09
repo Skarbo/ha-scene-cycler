@@ -294,3 +294,35 @@ class SceneListTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class StartingSceneTests(unittest.IsolatedAsyncioTestCase):
+    def test_time_boundaries_and_midnight(self):
+        from datetime import time
+        rules = [{"time": "07:00:00", "scene": "scene.a"}, {"time": "20:00:00", "scene": "scene.b"}]
+        for current, expected in [(time(6, 59), "scene.b"), (time(7), "scene.a"), (time(20), "scene.b")]:
+            self.assertEqual(module.starting_scene("time", rules, ["scene.a", "scene.b"], current), expected)
+
+    def test_illuminance_thresholds_and_invalid_readings(self):
+        rules = [{"minimum": 50, "scene": "scene.b"}, {"minimum": 300, "scene": "scene.c"}]
+        scenes = ["scene.a", "scene.b", "scene.c"]
+        for reading, expected in [(49, "scene.a"), (50, "scene.b"), (300, "scene.c"), ("unknown", "scene.a"), ("nan", "scene.a"), (-1, "scene.a")]:
+            self.assertEqual(module.starting_scene("illuminance", rules, scenes, illuminance=reading), expected)
+
+    async def test_both_directions_start_then_continue(self):
+        states = {"scene.a": "ok", "scene.b": "ok", "scene.c": "ok", "light.x": "off"}
+        async def activate(scene, transition):
+            pass
+        async def save(scene):
+            pass
+        cycle = SceneCycle(["scene.a", "scene.b", "scene.c"], lambda: ["light.x"], "scene.a", states.get, activate, save, lambda: "scene.b")
+        self.assertEqual(await cycle.previous_scene(), "scene.b")
+        states["light.x"] = "on"
+        self.assertEqual(await cycle.previous_scene(), "scene.a")
+        cycle.last_scene = None
+        self.assertEqual(await cycle.next_scene(), "scene.b")
+        self.assertEqual(await cycle.next_scene(), "scene.c")
+
+    def test_prune_preserves_other_rules(self):
+        values = {"time_rules": [{"scene": "scene.a"}, {"scene": "scene.b"}], "illuminance_rules": [{"scene": "scene.a"}]}
+        self.assertEqual(module.prune_rules(values, ["scene.b"]), {"time_rules": [{"scene": "scene.b"}], "illuminance_rules": []})
+        self.assertEqual(len(values["time_rules"]), 2)

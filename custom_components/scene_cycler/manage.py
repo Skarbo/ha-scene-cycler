@@ -96,7 +96,7 @@ async def _async_change_scenes(hass, call, change):
                 translation_placeholders={"scene": err.scene, "cycle": entry.title},
             ) from err
         if scenes != values[CONF_SCENES]:
-            updates.append((entry, {**values, CONF_SCENES: scenes}))
+            updates.append((entry, cycle.prune_rules({**values, CONF_SCENES: scenes}, scenes)))
     pending = reloading(hass)
     for entry, values in updates:
         pending.add(entry.entry_id)
