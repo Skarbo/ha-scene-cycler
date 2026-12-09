@@ -52,7 +52,16 @@ class SceneCycleSelect(SceneCycleEntity, SelectEntity):
     @property
     def extra_state_attributes(self):
         current = self.cycle.last_scene if self.cycle.last_scene in self.cycle.scenes else None
-        return {"scene_entity_ids": list(self.cycle.scenes), "scene_entity_id": current}
+        values = self._entry.options or self._entry.data
+        return {
+            "scene_entity_ids": list(self.cycle.scenes), "scene_entity_id": current,
+            "starting_scene": {
+                "start_mode": values.get("start_mode", "default"),
+                "illuminance_sensor": values.get("illuminance_sensor", ""),
+                "time_rules": values.get("time_rules", []),
+                "illuminance_rules": values.get("illuminance_rules", []),
+            },
+        }
 
     async def async_next_scene(self, transition=None):
         await self._run(self.cycle.next_scene(transition))

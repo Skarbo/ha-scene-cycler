@@ -73,6 +73,12 @@ class SceneCyclerCard extends HTMLElement {
     if (config.layout && !LAYOUTS.includes(config.layout)) {
       throw new Error(`layout must be one of: ${LAYOUTS.join(", ")}`);
     }
+    if (this._config?.device !== config.device) {
+      this._ruleDraft = undefined;
+      this._ruleError = undefined;
+      this._rulesOpen = false;
+      this._editing = false;
+    }
     this._config = { layout: "list", ...config };
     this._entitiesRef = undefined;
     this._signature = undefined;
@@ -120,6 +126,8 @@ class SceneCyclerCard extends HTMLElement {
     });
     const signature = JSON.stringify([
       config, device?.name, device?.name_by_user, select, state, sceneStates, hass.user?.is_admin, this._pending, this._editing,
+      Boolean(this._ruleDraft), this._ruleDraft?.start_mode, this._ruleDraft?.time_rules.length,
+      this._ruleDraft?.illuminance_rules.length, this._ruleError,
     ]);
     if (signature === this._signature) return;
     this._signature = signature;
@@ -131,6 +139,7 @@ class SceneCyclerCard extends HTMLElement {
       else element.addEventListener("click", () => this._press(element));
     }
     this._placePicker(select, state);
+    this._bindRules();
     if (focused) this.shadowRoot.querySelector(`[data-key="${CSS.escape(focused)}"]`)?.focus();
   }
 
@@ -230,7 +239,7 @@ class SceneCyclerCard extends HTMLElement {
       return `
       <ha-card class="${config.layout} editing ${locked ? "locked" : ""}">
         ${header}
-        <div class="body"><ol class="scenes edit">${rows}</ol><div class="add-slot"></div></div>
+        <div class="body">${this._rules(select, admin)}<ol class="scenes edit">${rows}</ol><div class="add-slot"></div></div>
       </ha-card>`;
     }
     if (config.layout === "grid") {
@@ -270,9 +279,92 @@ class SceneCyclerCard extends HTMLElement {
     return `
       <ha-card class="${config.layout} ${locked ? "locked" : ""}">
         ${header}
-        <div class="body">${scenes}</div>
+        <div class="body">${this._rules(select, admin)}${scenes}</div>
         ${steps}
       </ha-card>`;
+  }
+
+  /** Rules are a single draft: edits never activate scenes and Save applies them together. */
+  _rules(state, admin) {
+    const stored = state?.attributes.starting_scene;
+    if (!stored) return "";
+    const draft = admin ? this._ruleDraft : undefined;
+    const values = draft || stored;
+    const names = { default: "Scene cycle", time: "Time-based", illuminance: "Illuminance-based" };
+    const mode = values.start_mode;
+    const rules = values[`${mode}_rules`] || [];
+    const ids = state.attributes.scene_entity_ids || [];
+    const label = (id) => state.attributes.options?.[ids.indexOf(id)] || this._hass.states[id]?.attributes.friendly_name || id;
+    const options = (items, selected) => items.map(([value, name]) =>
+      `<option value="${escapeHtml(value)}" ${value === selected ? "selected" : ""}>${escapeHtml(name)}</option>`).join("");
+    const disabled = this._pending ? "disabled" : "";
+    const rows = rules.map((rule, i) => {
+      const key = mode === "time" ? "time" : "minimum";
+      if (draft) return `<div class="rule-row">
+        <label>${mode === "time" ? "From" : "Minimum lux"}<input data-rule="${i}" data-field="${key}" type="${mode === "time" ? "time" : "number"}"
+          ${mode === "time" ? 'step="1"' : 'min="0" step="any"'} value="${escapeHtml(rule[key])}" required ${disabled}></label>
+        <label>Scene<select data-rule="${i}" data-field="scene" ${disabled}>${options(ids.map(id => [id, label(id)]), rule.scene)}</select></label>
+        <button class="icon" data-rule-remove="${i}" aria-label="Remove rule ${i + 1}" ${disabled}><ha-icon icon="mdi:delete-outline"></ha-icon></button>
+      </div>`;
+      const next = rules[(i + 1) % rules.length];
+      const range = mode === "time" ? `${rule.time.slice(0, 5)}<small>Until ${next.time.slice(0, 5)}</small>`
+        : `${rule.minimum} lx<small>${i + 1 < rules.length ? `Below ${next.minimum} lx` : "And above"}</small>`;
+      return `<div class="rule-row"><span>${range}</span><span class="rule-scene">${escapeHtml(label(rule.scene))}</span></div>`;
+    }).join("");
+    const sensor = values.illuminance_sensor;
+    const sensors = Object.entries(this._hass.states).filter(([id, state]) => id.startsWith("sensor.") && state.attributes.unit_of_measurement === "lx")
+      .map(([id, state]) => [id, state.attributes.friendly_name || id]);
+    if (sensor && !sensors.some(([id]) => id === sensor)) sensors.push([sensor, sensor]);
+    return `<details class="rules" ${draft || this._rulesOpen ? "open" : ""}>
+      <summary>${escapeHtml(names[mode] || "Scene cycle")}</summary>
+      <div class="rule-content">
+        <p class="hint">Used when position is unknown or start-over lights are off.</p>
+        ${draft ? `<label>Mode<select data-setting="start_mode" ${disabled}>${options(Object.entries(names), mode)}</select></label>` : ""}
+        ${mode === "illuminance" ? draft
+          ? `<label>Illuminance sensor<select data-setting="illuminance_sensor" required ${disabled}>${options([["", "Choose a sensor"], ...sensors], sensor)}</select></label>`
+          : `<p class="hint">${escapeHtml(this._hass.states[sensor]?.attributes.friendly_name || sensor || "No sensor")}</p>` : ""}
+        ${rows}
+        ${mode !== "default" ? `<p class="hint">${mode === "illuminance" ? "Minimum lux: 0 Night, 50 Relax, 300 Energize. Below the first minimum or when the sensor is unavailable, use the first scene." : "Each time slot lasts until the next, including overnight. Without rules, use the first scene."}</p>` : '<p class="hint">Start with the first scene, then cycle in order.</p>'}
+        ${this._ruleError ? `<p class="rule-error" role="alert">${escapeHtml(this._ruleError)}</p>` : ""}
+        ${admin ? `<div class="rule-actions">${draft
+          ? `${mode !== "default" ? `<button data-rule-action="add" ${disabled}>Add rule</button>` : ""}<button data-rule-action="cancel" ${disabled}>Cancel</button><button data-rule-action="save" ${disabled}>Save</button>`
+          : `<button data-rule-action="edit" ${disabled}>Edit mode and rules</button>`}</div>` : ""}
+      </div></details>`;
+  }
+
+  _bindRules() {
+    const root = this.shadowRoot;
+    root.querySelector("details.rules")?.addEventListener("toggle", (ev) => { this._rulesOpen = ev.target.open; });
+    root.querySelectorAll("[data-setting], [data-field]").forEach(input => input.addEventListener("change", () => {
+      if (input.dataset.setting) {
+        this._ruleDraft[input.dataset.setting] = input.value;
+        if (input.dataset.setting === "start_mode") this._render();
+      } else {
+        const mode = this._ruleDraft.start_mode;
+        this._ruleDraft[`${mode}_rules`][Number(input.dataset.rule)][input.dataset.field] =
+          input.dataset.field === "minimum" && input.value !== "" ? Number(input.value) : input.value;
+      }
+    }));
+    root.querySelectorAll("[data-rule-remove]").forEach(button => button.addEventListener("click", () => {
+      this._ruleDraft[`${this._ruleDraft.start_mode}_rules`].splice(Number(button.dataset.ruleRemove), 1);
+      this._render();
+    }));
+    root.querySelectorAll("[data-rule-action]").forEach(button => button.addEventListener("click", async () => {
+      const action = button.dataset.ruleAction;
+      this._ruleError = undefined;
+      if (action === "edit") {
+        this._ruleDraft = JSON.parse(JSON.stringify(this._hass.states[this._select].attributes.starting_scene));
+      } else if (action === "cancel") this._ruleDraft = undefined;
+      else if (action === "add") {
+        const mode = this._ruleDraft.start_mode;
+        this._ruleDraft[`${mode}_rules`].push({ [mode === "time" ? "time" : "minimum"]: mode === "time" ? "" : "", scene: this._hass.states[this._select].attributes.scene_entity_ids[0] });
+      } else if (action === "save") {
+        if ([...root.querySelectorAll(".rules input, .rules select")].some(input => !input.reportValidity())) return;
+        await this._call("rules", "set_starting_scene", { entity_id: this._select, ...this._ruleDraft });
+        return;
+      }
+      this._render();
+    }));
   }
 
   _message(text) {
@@ -389,7 +481,9 @@ class SceneCyclerCard extends HTMLElement {
     this._render();
     try {
       await this._hass.callService(DOMAIN, service, data);
+      if (key === "rules") this._ruleDraft = undefined;
     } catch (err) {
+      if (key === "rules") this._ruleError = err?.message || String(err);
       fire(this, "hass-notification", { message: err?.message || String(err) });
     } finally {
       this._pending = undefined;
@@ -575,6 +669,20 @@ const STYLE = `
   .edit-row .label { margin-inline-start: 8px; }
   .edit-row button.icon { width: 36px; height: 36px; --mdc-icon-size: 20px; color: var(--secondary-text-color); }
   .edit-row button.icon:disabled { color: var(--disabled-text-color, #bdbdbd); }
+  .rules { border-bottom: 1px solid var(--divider-color); padding: 12px 16px; }
+  .rules summary { cursor: pointer; font-weight: 500; min-height: 24px; }
+  .rule-content { padding-top: 8px; }
+  .hint, .rule-row small { color: var(--secondary-text-color); font-size: 12px; line-height: 1.5; }
+  .rule-row { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--divider-color); }
+  .rule-row small { display: block; }
+  .rule-scene { margin-inline-start: auto; text-align: end; overflow-wrap: anywhere; }
+  .rules label { display: block; flex: 1; min-width: 0; margin: 8px 0; font-size: 12px; }
+  .rules input, .rules select { display: block; width: 100%; min-height: 40px; box-sizing: border-box; margin-top: 4px;
+    border: 1px solid var(--divider-color); border-radius: 6px; padding: 6px; font: inherit; font-size: 14px;
+    background: var(--card-background-color); color: var(--primary-text-color); }
+  .rule-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+  .rule-actions button { padding: 8px; min-height: 40px; color: var(--primary-color); }
+  .rule-error { color: var(--error-color); }
   .add-slot { padding: 4px 16px 12px; }
   @container card (max-width: 260px) {
     .header { padding: 4px; }

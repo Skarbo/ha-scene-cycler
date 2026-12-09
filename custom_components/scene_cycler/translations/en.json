@@ -254,6 +254,28 @@
           "description": "New place in the cycle, counting from 1. Larger numbers move it to the end."
         }
       }
+    },
+    "set_starting_scene": {
+      "name": "Set mode and starting-scene rules",
+      "description": "Replace a cycle’s mode and rules. Administrator only. Does not activate a scene.",
+      "fields": {
+        "start_mode": {
+          "name": "Mode",
+          "description": "Scene cycle, time-based, or illuminance-based."
+        },
+        "time_rules": {
+          "name": "Time rules",
+          "description": "List of time and scene pairs. Each time slot ends at the next start."
+        },
+        "illuminance_rules": {
+          "name": "Illuminance rules",
+          "description": "List of minimum lux and scene pairs."
+        },
+        "illuminance_sensor": {
+          "name": "Illuminance sensor",
+          "description": "Sensor measured in lx. Required for illuminance-based mode."
+        }
+      }
     }
   },
   "exceptions": {

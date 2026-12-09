@@ -1,4 +1,6 @@
-"""Administrator actions that change a cycle's scene list: add, remove and move scenes."""
+"""Administrator actions that change a cycle's scenes, mode and starting-scene rules."""
+
+import math
 
 import voluptuous as vol
 from homeassistant.exceptions import ServiceValidationError
@@ -60,6 +62,39 @@ def async_register_manage_services(hass):
         async def handle(call, change=change):
             await _async_change_scenes(hass, call, change(hass, call))
         async_register_admin_service(hass, DOMAIN, service, handle, cv.make_entity_service_schema(fields))
+    async_register_admin_service(
+        hass, DOMAIN, "set_starting_scene", _starting_handler(hass), cv.make_entity_service_schema({
+            vol.Required("start_mode"): vol.In(("default", "time", "illuminance")),
+            vol.Required("time_rules"): [{vol.Required("time"): cv.time, vol.Required("scene"): SCENE}],
+            vol.Required("illuminance_rules"): [{vol.Required("minimum"): vol.Coerce(float), vol.Required("scene"): SCENE}],
+            vol.Optional("illuminance_sensor", default=""): str,
+        }),
+    )
+
+
+def _starting_handler(hass):
+    async def handle(call):
+        values = {key: call.data[key] for key in ("start_mode", "time_rules", "illuminance_rules", "illuminance_sensor")}
+        values["time_rules"] = [{**rule, "time": rule["time"].strftime("%H:%M:%S")} for rule in values["time_rules"]]
+        for mode, key in (("time", "time"), ("illuminance", "minimum")):
+            rules = values[f"{mode}_rules"]
+            points = [rule[key] for rule in rules]
+            if len(points) != len(set(points)) or (mode == "illuminance" and any(not math.isfinite(p) or p < 0 for p in points)):
+                raise ServiceValidationError("Rules need unique times or finite, non-negative minimum lux values.")
+            values[f"{mode}_rules"] = sorted(rules, key=lambda rule: rule[key])
+        if values["start_mode"] == "illuminance":
+            sensor = hass.states.get(values["illuminance_sensor"])
+            if sensor is None or not sensor.entity_id.startswith("sensor.") or sensor.attributes.get("unit_of_measurement") != "lx":
+                raise ServiceValidationError("Choose an illuminance sensor measured in lx.")
+        updates = []
+        for entry in await _async_targeted_entries(hass, call):
+            old = dict(entry.options or entry.data)
+            if any(rule["scene"] not in old[CONF_SCENES] for mode in ("time", "illuminance") for rule in values[f"{mode}_rules"]):
+                raise ServiceValidationError("Every rule must use a scene in the targeted cycle.")
+            if any(old.get(key) != value for key, value in values.items()):
+                updates.append((entry, {**old, **values}))
+        await _async_apply(hass, updates)
+    return handle
 
 
 async def _async_targeted_entries(hass, call):
@@ -97,6 +132,10 @@ async def _async_change_scenes(hass, call, change):
             ) from err
         if scenes != values[CONF_SCENES]:
             updates.append((entry, cycle.prune_rules({**values, CONF_SCENES: scenes}, scenes)))
+    await _async_apply(hass, updates)
+
+
+async def _async_apply(hass, updates):
     pending = reloading(hass)
     for entry, values in updates:
         pending.add(entry.entry_id)

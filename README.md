@@ -50,6 +50,8 @@ Each cycle has a select entity showing its current scene. **Follow scenes turned
 
 The dashboard card is optional. In dashboard edit mode, add a **Scene Cycler** card and choose your cycle. Select the list, grid, or button layout. Administrators can edit the scene list from the card or configure the cycle in its integration entry.
 
+List and grid cards show a collapsible mode section above the scenes. Open it to see time slots (with “Until” times) or minimum-lux ranges and scene names. Administrators can choose **Edit mode and rules** to change mode, choose an illuminance sensor, and edit, add or remove rules directly in the list. **Save** applies the draft together; **Cancel** discards it. Saving rules never activates a scene. The button layout stays compact; use a list or grid card to manage rules.
+
 **List**
 
 ![Scene Cycler list layout](docs/images/list.png)

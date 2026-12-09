@@ -91,3 +91,31 @@ move_scene:
           min: 1
           max: 100
           mode: box
+set_starting_scene:
+  target:
+    entity:
+      integration: scene_cycler
+      domain: select
+  fields:
+    start_mode:
+      required: true
+      selector:
+        select:
+          options:
+            - default
+            - time
+            - illuminance
+    time_rules:
+      required: true
+      selector:
+        object:
+    illuminance_rules:
+      required: true
+      selector:
+        object:
+    illuminance_sensor:
+      selector:
+        entity:
+          filter:
+            domain: sensor
+            device_class: illuminance

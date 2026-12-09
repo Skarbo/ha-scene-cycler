@@ -40,7 +40,10 @@ assert "start_over_lights" not in flow._schema()({"name": "Test", "scenes": ["sc
 saved = flow._schema({"name": "Test", "scenes": ["scene.first"], "start_over_lights": target, "transition": 2})
 assert "start_over_lights" not in saved({"name": "Test", "scenes": ["scene.first"]})  # cleared in the form
 suggested = {str(key): key.description for key in saved.schema}
-assert suggested["start_over_lights"] == {"suggested_value": target} and suggested["transition"] == {"suggested_value": 2}, suggested
+assert suggested["start_over_lights"] == {"suggested_value": target}, suggested
+advanced = saved.schema[next(key for key in saved.schema if key == "advanced")]
+assert advanced.options == {"collapsed": True}
+assert {str(key): key.description for key in advanced.schema.schema}["transition"] == {"suggested_value": 2}
 assert suggested["name"] is None
 assert "reset_light" not in str(flow._schema().schema)
 from homeassistant.helpers.selector import TargetSelector
@@ -91,14 +94,13 @@ assert pkg.external_activation(st(t1), st(t2))
 assert pkg.external_activation(st("unknown"), st(t2))  # first activation ever
 for old, new in ((None, st(t1)), (st("unavailable"), st(t1)), (st(t1), st(t1)), (st(t1), st("unavailable")), (st(t1), None)):
     assert not pkg.external_activation(old, new), (old, new)
-assert flow._schema()({"name": "Test", "scenes": ["scene.first"]})["follow_scenes"] is True
-assert flow._schema({"follow_scenes": False})({"name": "Test", "scenes": ["scene.first"]})["follow_scenes"] is False
+assert flow._flatten(flow._schema()({"name": "Test", "scenes": ["scene.first"]}))["follow_scenes"] is True
+assert flow._schema({"follow_scenes": False})({"name": "Test", "scenes": ["scene.first"], "advanced": {}})["advanced"]["follow_scenes"] is False
 assert sys.modules["scene_cycler.config_flow"].SceneCyclerConfigFlow.MINOR_VERSION == 4
-assert "transition" not in flow._schema()({"name": "Test", "scenes": ["scene.first"]})
-assert flow._schema()({"name": "Test", "scenes": ["scene.first"], "transition": 1.5})["transition"] == 1.5
-assert "transition" not in flow._schema({"transition": 2})({"name": "Test", "scenes": ["scene.first"]})
-assert flow._schema({"transition": 0})({"name": "Test", "scenes": ["scene.first"], "transition": 0})["transition"] == 0
-assert {str(k): k.description for k in flow._schema({"transition": 0}).schema}["transition"] == {"suggested_value": 0}
+assert "advanced" not in flow._schema()({"name": "Test", "scenes": ["scene.first"]})
+assert flow._flatten(flow._schema()({"name": "Test", "scenes": ["scene.first"], "advanced": {"transition": 1.5}}))["transition"] == 1.5
+assert "transition" not in flow._flatten(flow._schema({"transition": 2})({"name": "Test", "scenes": ["scene.first"]}))
+assert flow._schema({"transition": 0})({"name": "Test", "scenes": ["scene.first"], "advanced": {"transition": 0}})["advanced"]["transition"] == 0
 strings = json.loads(sources["strings"])
 assert strings == json.loads(sources["en"])
 assert set(strings["exceptions"]) == {"scene_not_in_cycle", "scene_missing", "option_not_found", "activation_failed", "scene_already_in_cycle", "last_scene", "scene_not_found", "no_cycle_targeted"}
@@ -124,7 +126,8 @@ for _, key in manage.ERRORS:
     assert key in strings["exceptions"], key
 assert "{scenes}" in strings["issues"]["missing_scenes"]["description"]
 for step in (strings["config"]["step"]["user"], strings["options"]["step"]["init"]):
-    assert "transition" in step["data"] and "transition" in step["data_description"]
+    advanced = step["sections"]["advanced"]
+    assert "transition" in advanced["data"] and "transition" in advanced["data_description"]
 from homeassistant.util.yaml import parse_yaml
 services = parse_yaml(sources["services"])
 for name in ("next_scene", "previous_scene", "go_to_scene"):
@@ -135,7 +138,7 @@ blueprint = Blueprint(parse_yaml(sources["blueprint"]), expected_domain="automat
 assert set(blueprint.inputs) == {"cycle", "press", "long_press", "double_press"}, blueprint.inputs
 from homeassistant.const import ATTR_FRIENDLY_NAME
 from homeassistant.exceptions import HomeAssistantError
-entry = types.SimpleNamespace(entry_id="entry-id", title="Test cycle", runtime_data=None)
+entry = types.SimpleNamespace(entry_id="entry-id", title="Test cycle", runtime_data=None, options={}, data={})
 select = sys.modules["scene_cycler.select"].SceneCycleSelect(entry)
 assert select.unique_id == "entry-id_scene" and select.name == "Scene" and select.has_entity_name
 assert select.device_info["identifiers"] == {("scene_cycler", "entry-id")} and select.device_info["name"] == "Test cycle"
@@ -166,7 +169,10 @@ select.hass = hass
 select.async_write_ha_state = lambda: None
 assert select.options == ["Cosy (scene.a)", "Cosy (scene.b)", "Bright"]
 assert select.current_option == "Cosy (scene.b)"
-assert select.extra_state_attributes == {"scene_entity_ids": cycle.scenes, "scene_entity_id": "scene.b"}
+assert select.extra_state_attributes == {
+    "scene_entity_ids": cycle.scenes, "scene_entity_id": "scene.b",
+    "starting_scene": {"start_mode": "default", "illuminance_sensor": "", "time_rules": [], "illuminance_rules": []},
+}
 asyncio.run(select.async_select_option("Bright"))
 assert cycle.calls == ["scene.c"]
 asyncio.run(select.async_next_scene())

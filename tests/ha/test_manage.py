@@ -122,3 +122,68 @@ async def test_remove_scene_removes_start_rules(hass):
     await call(hass, "remove_scene", scene="scene.a")
     assert entry.options["time_rules"] == [{"time": "20:00:00", "scene": "scene.b"}]
     assert entry.options["illuminance_rules"] == []
+
+
+async def test_starting_rules_save_sort_reload_and_preserve_settings(hass):
+    entry = await setup(hass, options={"name": "Evening", "scenes": ["scene.a", "scene.b"], "transition": 2, "follow_scenes": False})
+    async_mock_service(hass, "scene", "turn_on")
+    await call(hass, "go_to_scene", scene="scene.b")
+    reload = hass.config_entries.async_reload
+    with patch.object(hass.config_entries, "async_reload", side_effect=reload) as mock:
+        await call(hass, "set_starting_scene", start_mode="time", time_rules=[
+            {"time": "20:00", "scene": "scene.b"}, {"time": "07:00:00", "scene": "scene.a"},
+        ], illuminance_rules=[])
+        await hass.async_block_till_done()
+    assert mock.call_count == 1
+    assert entry.options["time_rules"] == [{"time": "07:00:00", "scene": "scene.a"}, {"time": "20:00:00", "scene": "scene.b"}]
+    assert entry.options["transition"] == 2 and entry.options["follow_scenes"] is False
+    state = hass.states.get(SELECT)
+    assert state.state == "B"
+    assert state.attributes["starting_scene"]["time_rules"] == entry.options["time_rules"]
+    await call(hass, "next_scene")
+    assert hass.states.get(SELECT).state == "A"
+
+
+@pytest.mark.parametrize("rules", [
+    [{"minimum": -1, "scene": "scene.a"}],
+    [{"minimum": float("nan"), "scene": "scene.a"}],
+    [{"minimum": float("inf"), "scene": "scene.a"}],
+    [{"minimum": 0, "scene": "scene.a"}, {"minimum": 0, "scene": "scene.b"}],
+    [{"minimum": 0, "scene": "scene.c"}],
+])
+async def test_starting_rules_invalid_changes_nothing(hass, rules):
+    entry = await setup(hass)
+    with pytest.raises(ServiceValidationError):
+        await call(hass, "set_starting_scene", start_mode="default", time_rules=[], illuminance_rules=rules)
+    assert entry.options == {}
+
+
+async def test_starting_rules_sensor_duplicates_and_admin(hass, hass_admin_user, hass_read_only_user):
+    entry = await setup(hass)
+    data = {"start_mode": "illuminance", "time_rules": [], "illuminance_rules": [{"minimum": 50, "scene": "scene.a"}], "illuminance_sensor": "sensor.lux"}
+    with pytest.raises(Unauthorized):
+        await call(hass, "set_starting_scene", context=Context(user_id=hass_read_only_user.id), **data)
+    for unit in (None, "%"):
+        hass.states.async_set("sensor.lux", "10", {"unit_of_measurement": unit})
+        with pytest.raises(ServiceValidationError):
+            await call(hass, "set_starting_scene", **data)
+    hass.states.async_set("sensor.lux", "unavailable", {"unit_of_measurement": "lx"})
+    await call(hass, "set_starting_scene", context=Context(user_id=hass_admin_user.id), **data)
+    assert entry.options["illuminance_sensor"] == "sensor.lux"
+    before = dict(entry.options)
+    with pytest.raises(ServiceValidationError):
+        await call(hass, "set_starting_scene", start_mode="time", illuminance_rules=[], time_rules=[
+            {"time": "07:00", "scene": "scene.a"}, {"time": "07:00:00", "scene": "scene.b"},
+        ])
+    assert entry.options == before
+
+
+async def test_starting_rules_multiple_targets_all_or_none(hass):
+    first = await setup(hass)
+    second = await setup(hass, title="Night", scenes=("scene.b", "scene.c"))
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(DOMAIN, "set_starting_scene", {
+            "entity_id": [SELECT, "select.night_scene"], "start_mode": "time", "illuminance_rules": [],
+            "time_rules": [{"time": "07:00", "scene": "scene.a"}],
+        }, blocking=True)
+    assert first.options == second.options == {}
