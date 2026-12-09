@@ -8,7 +8,7 @@ from homeassistant.helpers.event import async_track_state_change_event
 
 from .const import DOMAIN
 from .cycle import scene_labels
-from .entity import SceneCycleEntity
+from .entity import SceneCycleEntity, resolve_lights
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
@@ -63,11 +63,31 @@ class SceneCycleSelect(SceneCycleEntity, SelectEntity):
             },
         }
 
-    async def async_next_scene(self, transition=None):
-        await self._run(self.cycle.next_scene(transition))
+    async def async_next_scene(self, transition=None, turn_off_on_idle=False, idle_minutes=5, start_over_lights=None,
+                               ignore_starting_scene=False):
+        await self._async_step("next_scene", transition, idle_minutes if turn_off_on_idle else None, start_over_lights, ignore_starting_scene)
 
-    async def async_previous_scene(self, transition=None):
-        await self._run(self.cycle.previous_scene(transition))
+    async def async_previous_scene(self, transition=None, turn_off_on_idle=False, idle_minutes=5, start_over_lights=None,
+                                   ignore_starting_scene=False):
+        await self._async_step("previous_scene", transition, idle_minutes if turn_off_on_idle else None, start_over_lights, ignore_starting_scene)
+
+    async def _async_step(self, method, transition, turn_off_after, start_over_lights, ignore_starting_scene):
+        context = self._context
+        values = self._entry.options or self._entry.data
+
+        async def turn_off(lights, transition):
+            data = {"entity_id": lights}
+            if transition is None:
+                transition = values.get("transition")
+            if transition is not None:
+                data["transition"] = transition
+            await self.hass.services.async_call("light", "turn_off", data, blocking=True, context=context)
+
+        await self._run(getattr(self.cycle, method)(
+            transition, turn_off_after=turn_off_after,
+            start_over_lights=resolve_lights(self.hass, start_over_lights) if start_over_lights is not None else None,
+            ignore_starting_scene=ignore_starting_scene, turn_off=turn_off,
+        ))
 
     async def async_go_to_scene(self, scene, transition=None):
         await self._run(self.cycle.go_to_scene(scene, transition))

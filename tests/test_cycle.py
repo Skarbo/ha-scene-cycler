@@ -292,9 +292,6 @@ class SceneListTests(unittest.TestCase):
             module.move_scene(["a"], "b", 1)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 class StartingSceneTests(unittest.IsolatedAsyncioTestCase):
     def test_time_boundaries_and_midnight(self):
         from datetime import time
@@ -326,3 +323,114 @@ class StartingSceneTests(unittest.IsolatedAsyncioTestCase):
         values = {"time_rules": [{"scene": "scene.a"}, {"scene": "scene.b"}], "illuminance_rules": [{"scene": "scene.a"}]}
         self.assertEqual(module.prune_rules(values, ["scene.b"]), {"time_rules": [{"scene": "scene.b"}], "illuminance_rules": []})
         self.assertEqual(len(values["time_rules"]), 2)
+
+
+class SingleButtonTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.time = 1000
+        self.states = {"scene.a": "unknown", "scene.b": "unknown", "scene.c": "unknown",
+                       "light.room": "off", "light.other": "on", "light.unavailable": "unavailable"}
+        self.applied, self.off, self.saved = [], [], []
+
+        async def activate(scene, transition):
+            self.applied.append(scene)
+            self.states["light.room"] = "on"
+
+        async def save(scene):
+            self.saved.append((scene, self.cycle.last_step_at))
+
+        async def turn_off(lights, transition):
+            self.off.append((lights, transition))
+            await asyncio.sleep(0)
+            for light in lights:
+                self.states[light] = "off"
+
+        self.turn_off = turn_off
+        self.cycle = SceneCycle(["scene.a", "scene.b", "scene.c"], lambda: ["light.room", "light.unavailable"],
+                                None, self.states.get, activate, save, choose_start=lambda: "scene.b", now=lambda: self.time)
+
+    async def test_off_starts_recent_presses_cycle_idle_press_turns_off(self):
+        cycle = self.cycle
+        self.assertEqual(await cycle.next_scene(turn_off_after=5, turn_off=self.turn_off), "scene.b")
+        self.time += 299
+        self.assertEqual(await cycle.next_scene(turn_off_after=5, turn_off=self.turn_off), "scene.c")
+        self.time += 299
+        self.assertEqual(await cycle.previous_scene(turn_off_after=5, turn_off=self.turn_off), "scene.b")
+        self.time += 300
+        self.assertIsNone(await cycle.next_scene(transition=2, turn_off_after=5, turn_off=self.turn_off))
+        self.assertEqual(self.off, [(["light.room"], 2)])
+        self.assertEqual(cycle.last_scene, "scene.b")
+        self.assertEqual(self.saved[-1], ("scene.b", self.time))
+        self.assertEqual(self.states["light.other"], "on")
+        self.assertEqual(await cycle.previous_scene(turn_off_after=5, turn_off=self.turn_off), "scene.b")
+        self.assertEqual(self.applied, ["scene.b", "scene.c", "scene.b", "scene.b"])
+
+    async def test_first_on_press_counts_as_idle_and_zero_disables(self):
+        self.states["light.room"] = "on"
+        self.assertIsNone(await self.cycle.previous_scene(turn_off_after=5, turn_off=self.turn_off))
+        self.assertIsNone(self.cycle.last_scene)
+        self.assertEqual(self.saved, [(None, 1000)])
+        self.states["light.room"] = "on"
+        self.time += 1000
+        self.assertEqual(await self.cycle.next_scene(turn_off_after=0, turn_off=self.turn_off), "scene.b")
+        self.assertEqual(len(self.off), 1)
+
+    async def test_failed_actions_keep_activity_and_position(self):
+        self.states["light.room"] = "on"
+        async def fail(*args):
+            raise RuntimeError("off failed")
+        with self.assertRaisesRegex(RuntimeError, "off failed"):
+            await self.cycle.next_scene(turn_off_after=5, turn_off=fail)
+        self.assertIsNone(self.cycle.last_step_at)
+        self.assertEqual(self.saved, [])
+        self.states["light.room"] = "off"
+        del self.states["scene.b"]
+        with self.assertRaises(SceneMissing):
+            await self.cycle.next_scene(turn_off_after=5, turn_off=self.turn_off)
+        self.assertIsNone(self.cycle.last_step_at)
+        self.assertEqual(self.off, [])
+
+    async def test_bypass_steps_from_position_and_has_directional_fallback(self):
+        self.cycle.last_scene = "scene.b"
+        self.assertEqual(await self.cycle.next_scene(ignore_starting_scene=True), "scene.c")
+        self.states["light.room"] = "off"
+        self.assertEqual(await self.cycle.previous_scene(ignore_starting_scene=True), "scene.b")
+        self.cycle.last_scene = None
+        self.assertEqual(await self.cycle.previous_scene(ignore_starting_scene=True), "scene.c")
+        self.cycle.last_scene = None
+        self.assertEqual(await self.cycle.next_scene(ignore_starting_scene=True), "scene.a")
+        self.time += 300
+        self.assertIsNone(await self.cycle.next_scene(ignore_starting_scene=True, turn_off_after=5, turn_off=self.turn_off))
+        self.assertEqual(self.cycle.last_scene, "scene.a")
+
+    async def test_override_replaces_default_and_empty_can_disable_restart(self):
+        self.states["light.room"] = "on"
+        self.states["light.other"] = "off"
+        self.cycle.last_scene = "scene.b"
+        self.assertEqual(await self.cycle.next_scene(start_over_lights=["light.other"], turn_off_after=5, turn_off=self.turn_off), "scene.b")
+        self.assertEqual(self.off, [])
+        self.states["light.room"] = "off"
+        self.assertEqual(await self.cycle.next_scene(start_over_lights=[]), "scene.c")
+        with self.assertRaises(module.NoControlledLights):
+            await self.cycle.next_scene(start_over_lights=[], turn_off_after=5, turn_off=self.turn_off)
+
+    async def test_off_and_following_press_are_serialized(self):
+        self.states["light.room"] = "on"
+        results = await asyncio.gather(*(self.cycle.next_scene(turn_off_after=5, turn_off=self.turn_off) for _ in range(2)))
+        self.assertEqual(results, [None, "scene.b"])
+        self.assertEqual(len(self.off), 1)
+        self.assertEqual(self.applied, ["scene.b"])
+
+    async def test_jump_follow_and_fill_do_not_reset_step_activity(self):
+        self.cycle.last_step_at = 42
+        await self.cycle.go_to_scene("scene.c")
+        await self.cycle.follow("scene.a")
+        self.cycle.last_scene = None
+        await self.cycle.fill_unknown({"scene.b": 10})
+        self.assertEqual(self.cycle.last_step_at, 42)
+        self.assertTrue(all(timestamp == 42 for _, timestamp in self.saved))
+        self.assertIsNone(await self.cycle.previous_scene(turn_off_after=5, turn_off=self.turn_off))
+
+
+if __name__ == "__main__":
+    unittest.main()

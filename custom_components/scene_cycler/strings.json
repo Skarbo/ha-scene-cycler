@@ -7,14 +7,14 @@
         "data": {
           "name": "Name",
           "scenes": "Scenes",
-          "start_over_lights": "Start over lights",
+          "start_over_lights": "Lights to control (optional)",
           "start_mode": "Mode",
           "illuminance_sensor": "Illuminance sensor (optional)"
         },
         "data_description": {
           "start_mode": "Choose how the starting scene is selected when the cycle starts over.",
           "illuminance_sensor": "Used with illuminance rules. Without a valid reading, the first scene is used.",
-          "start_over_lights": "Start with the selected scene when all available lights in this target are off."
+          "start_over_lights": "When all available selected lights are off, Next starts over. Time-based and illuminance-based modes also restart on Previous. These lights are also used by the optional idle-off action setting. An action can override this target."
         },
         "sections": {
           "advanced": {
@@ -98,14 +98,14 @@
         "data": {
           "name": "Name",
           "scenes": "Scenes",
-          "start_over_lights": "Start over lights",
+          "start_over_lights": "Lights to control (optional)",
           "start_mode": "Mode",
           "illuminance_sensor": "Illuminance sensor (optional)"
         },
         "data_description": {
           "start_mode": "Choose how the starting scene is selected when the cycle starts over.",
           "illuminance_sensor": "Used with illuminance rules. Without a valid reading, the first scene is used.",
-          "start_over_lights": "Start with the selected scene when all available lights in this target are off."
+          "start_over_lights": "When all available selected lights are off, Next starts over. Time-based and illuminance-based modes also restart on Previous. These lights are also used by the optional idle-off action setting. An action can override this target."
         },
         "sections": {
           "advanced": {
@@ -185,21 +185,53 @@
   "services": {
     "next_scene": {
       "name": "Next scene",
-      "description": "Activate the next scene in the targeted cycles.",
+      "description": "Step through the targeted cycles, or optionally turn off controlled lights after an idle interval.",
       "fields": {
         "transition": {
           "name": "Transition",
-          "description": "Seconds to fade into the scene, for lights that support it. Overrides the cycle's transition."
+          "description": "Seconds to fade into the scene or turn controlled lights off, for lights that support it. Overrides the cycle’s transition."
+        },
+        "start_over_lights": {
+          "name": "Lights to control (override)",
+          "description": "Overrides the cycle’s configured lights for this action, for both lights-off restart and idle-off. Leave unset to use the cycle’s target; an empty target disables it."
+        },
+        "ignore_starting_scene": {
+          "name": "Ignore starting scene",
+          "description": "Always step from the remembered scene, bypassing time/illuminance rules and lights-off restart. With no known position, Next uses the first scene and Previous the last. Idle-off still applies if enabled."
+        },
+        "turn_off_on_idle": {
+          "name": "Turn off on idle press",
+          "description": "If a controlled light is on and this cycle has been idle for the configured interval, turn selected on lights off instead of applying a scene. No prior press counts as idle. Disabled by default; checked only when this action runs."
+        },
+        "idle_minutes": {
+          "name": "Idle time",
+          "description": "Minutes without a successful Next/Previous press before an enabled idle press turns lights off. Default: 5 minutes. Ignored when Turn off on idle press is disabled."
         }
       }
     },
     "previous_scene": {
       "name": "Previous scene",
-      "description": "Activate the previous scene in the targeted cycles.",
+      "description": "Step through the targeted cycles, or optionally turn off controlled lights after an idle interval.",
       "fields": {
         "transition": {
           "name": "Transition",
-          "description": "Seconds to fade into the scene, for lights that support it. Overrides the cycle's transition."
+          "description": "Seconds to fade into the scene or turn controlled lights off, for lights that support it. Overrides the cycle’s transition."
+        },
+        "start_over_lights": {
+          "name": "Lights to control (override)",
+          "description": "Overrides the cycle’s configured lights for this action, for both lights-off restart and idle-off. Leave unset to use the cycle’s target; an empty target disables it."
+        },
+        "ignore_starting_scene": {
+          "name": "Ignore starting scene",
+          "description": "Always step from the remembered scene, bypassing time/illuminance rules and lights-off restart. With no known position, Next uses the first scene and Previous the last. Idle-off still applies if enabled."
+        },
+        "turn_off_on_idle": {
+          "name": "Turn off on idle press",
+          "description": "If a controlled light is on and this cycle has been idle for the configured interval, turn selected on lights off instead of applying a scene. No prior press counts as idle. Disabled by default; checked only when this action runs."
+        },
+        "idle_minutes": {
+          "name": "Idle time",
+          "description": "Minutes without a successful Next/Previous press before an enabled idle press turns lights off. Default: 5 minutes. Ignored when Turn off on idle press is disabled."
         }
       }
     },
@@ -302,6 +334,9 @@
     },
     "no_cycle_targeted": {
       "message": "Choose at least one Scene Cycler cycle."
+    },
+    "no_controlled_lights": {
+      "message": "Choose lights to control for cycle {cycle}, or disable Turn off on idle press."
     }
   },
   "issues": {

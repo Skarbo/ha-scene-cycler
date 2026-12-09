@@ -2,6 +2,7 @@
 
 import asyncio
 import math
+import time
 
 
 def starting_scene(mode, rules, scenes, now=None, illuminance=None):
@@ -99,10 +100,15 @@ def move_scene(scenes, scene, position):
     return result
 
 
+class NoControlledLights(ValueError):
+    """Idle-off needs an explicit target that resolves to at least one light."""
+
+
 class SceneCycle:
     """Serialize activations and remember only successfully applied scenes."""
 
-    def __init__(self, scenes, start_over_lights, last_scene, get_state, activate, save, choose_start=None):
+    def __init__(self, scenes, start_over_lights, last_scene, get_state, activate, save, choose_start=None,
+                 last_step_at=None, now=None):
         """start_over_lights() returns the light entity IDs to check at each Next (resolved then, so new
         lights in a chosen area count)."""
         self.scenes = scenes
@@ -112,6 +118,8 @@ class SceneCycle:
         self._activate = activate
         self._save = save
         self._choose_start = choose_start
+        self.last_step_at = last_step_at
+        self._now = now or time.time
         self._lock = asyncio.Lock()
         self._listeners = []
 
@@ -124,34 +132,38 @@ class SceneCycle:
         for listener in list(self._listeners):
             listener()
 
-    async def next_scene(self, transition=None):
+    async def next_scene(self, transition=None, *, turn_off_after=None, start_over_lights=None,
+                         ignore_starting_scene=False, turn_off=None):
         """Apply the next scene; leave progress intact if activation fails.
 
         transition is passed to activate() as is (None means the cycle's default)."""
-        def choose():
-            if self.last_scene not in self.scenes or self._should_start_over():
-                return self._choose_start() if self._choose_start else self.scenes[0]
+        def choose(lights):
+            if self.last_scene not in self.scenes or (not ignore_starting_scene and self._should_start_over(lights)):
+                return self._choose_start() if self._choose_start and not ignore_starting_scene else self.scenes[0]
             return self.scenes[(self.scenes.index(self.last_scene) + 1) % len(self.scenes)]
-        return await self._apply(choose, transition)
+        return await self._apply(choose, transition, step=True, turn_off_after=turn_off_after,
+                                 start_over_lights=start_over_lights, turn_off=turn_off)
 
-    def _should_start_over(self):
+    def _should_start_over(self, lights=None):
         """True if at least one start-over light is on or off and none is on.
 
         Lights in any other state (unavailable, unknown, missing) are ignored.
         """
-        states = [self._get_state(light) for light in self._start_over_lights()]
+        states = [self._get_state(light) for light in (self._start_over_lights() if lights is None else lights)]
         known = [state for state in states if state in ("on", "off")]
         return bool(known) and "on" not in known
 
-    async def previous_scene(self, transition=None):
+    async def previous_scene(self, transition=None, *, turn_off_after=None, start_over_lights=None,
+                             ignore_starting_scene=False, turn_off=None):
         """Apply the previous scene, wrapping to the last; start-over lights are ignored."""
-        def choose():
-            if self._choose_start and (self.last_scene not in self.scenes or self._should_start_over()):
+        def choose(lights):
+            if self._choose_start and not ignore_starting_scene and (self.last_scene not in self.scenes or self._should_start_over(lights)):
                 return self._choose_start()
             if self.last_scene not in self.scenes:
                 return self.scenes[-1]
             return self.scenes[self.scenes.index(self.last_scene) - 1]
-        return await self._apply(choose, transition)
+        return await self._apply(choose, transition, step=True, turn_off_after=turn_off_after,
+                                 start_over_lights=start_over_lights, turn_off=turn_off)
 
     async def go_to_scene(self, scene, transition=None):
         """Apply a scene from this cycle and continue from it."""
@@ -198,14 +210,27 @@ class SceneCycle:
         self._notify()
         return True
 
-    async def _apply(self, choose, transition):
+    async def _apply(self, choose, transition, *, step=False, turn_off_after=None,
+                     start_over_lights=None, turn_off=None):
         """Activate choose()'s scene under the lock."""
         async with self._lock:
-            scene = choose()
+            lights = self._start_over_lights() if step and start_over_lights is None else start_over_lights or []
+            if step and turn_off_after:
+                if not lights:
+                    raise NoControlledLights()
+                on = [light for light in lights if self._get_state(light) == "on"]
+                if on and (self.last_step_at is None or self._now() - self.last_step_at >= turn_off_after * 60):
+                    await turn_off(on, transition)
+                    self.last_step_at = self._now()
+                    await self._save(self.last_scene)
+                    return None
+            scene = choose(lights) if step else choose()
             if self._get_state(scene) is None:
                 raise SceneMissing(scene)
             await self._activate(scene, transition)
             self.last_scene = scene
+            if step:
+                self.last_step_at = self._now()
             await self._save(scene)
         self._notify()
         return scene

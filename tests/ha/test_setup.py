@@ -85,3 +85,90 @@ async def test_illuminance_start_uses_live_sensor_and_fallback(hass):
     hass.states.async_set("sensor.test_lux", "80", {"unit_of_measurement": "other"})
     await hass.services.async_call(DOMAIN, "next_scene", {"entity_id": SELECT}, blocking=True)
     assert calls[-1].data["entity_id"] == "scene.a"
+
+
+async def test_idle_off_override_context_transition_and_reload(hass, hass_admin_user):
+    from homeassistant.core import Context
+    calls = async_mock_service(hass, "scene", "turn_on")
+    off = async_mock_service(hass, "light", "turn_off")
+    hass.states.async_set("light.configured", "on")
+    hass.states.async_set("light.override", "on")
+    entry = await setup(hass, start_over_lights={"entity_id": ["light.configured"]}, transition=2, follow_scenes=False)
+    context = Context(user_id=hass_admin_user.id)
+    await hass.services.async_call(DOMAIN, "next_scene", {
+        "entity_id": SELECT, "turn_off_on_idle": True, "start_over_lights": {"entity_id": "light.override"},
+    }, blocking=True, context=context)
+    assert not calls
+    assert off[-1].data == {"entity_id": ["light.override"], "transition": 2}
+    assert off[-1].context.user_id == hass_admin_user.id
+    timestamp = entry.runtime_data.last_step_at
+    assert timestamp is not None and entry.runtime_data.last_scene is None
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.runtime_data.last_step_at == timestamp
+    # A successful off press counts as recent activity even after reloading.
+    await hass.services.async_call(DOMAIN, "previous_scene", {"entity_id": SELECT, "turn_off_on_idle": True}, blocking=True)
+    assert calls[-1].data["entity_id"] == "scene.b"
+    assert len(off) == 1
+    assert hass.states.get("light.configured").state == "on"
+
+
+async def test_idle_off_area_override_and_empty_target_error(hass):
+    from homeassistant.exceptions import ServiceValidationError
+    from homeassistant.helpers import area_registry as ar, entity_registry as er
+    import pytest
+    calls = async_mock_service(hass, "scene", "turn_on")
+    off = async_mock_service(hass, "light", "turn_off")
+    area = ar.async_get(hass).async_create("Override room")
+    light = er.async_get(hass).async_get_or_create("light", "test", "override", suggested_object_id="override")
+    light = er.async_get(hass).async_update_entity(light.entity_id, area_id=area.id)
+    hass.states.async_set(light.entity_id, "on")
+    hass.states.async_set("light.configured", "on")
+    entry = await setup(hass, start_over_lights={"entity_id": ["light.configured"]}, follow_scenes=False)
+    await hass.services.async_call(DOMAIN, "previous_scene", {
+        "entity_id": SELECT, "turn_off_on_idle": True, "start_over_lights": {"area_id": area.id}, "transition": 0,
+    }, blocking=True)
+    assert off[-1].data == {"entity_id": [light.entity_id], "transition": 0}
+    before = entry.runtime_data.last_step_at
+    with pytest.raises(ServiceValidationError) as err:
+        await hass.services.async_call(DOMAIN, "next_scene", {
+            "entity_id": SELECT, "turn_off_on_idle": True, "start_over_lights": {},
+        }, blocking=True)
+    assert err.value.translation_key == "no_controlled_lights"
+    assert entry.runtime_data.last_step_at == before and not calls
+
+
+async def test_bypass_ignores_off_lights_and_time_rules_without_changing_configuration(hass):
+    calls = async_mock_service(hass, "scene", "turn_on")
+    hass.states.async_set("light.room", "off")
+    entry = await setup(hass, scenes=("scene.a", "scene.b", "scene.c"), follow_scenes=False,
+                        start_mode="time", time_rules=[{"time": "00:00:00", "scene": "scene.b"}],
+                        start_over_lights={"entity_id": ["light.room"]})
+    await hass.services.async_call(DOMAIN, "next_scene", {"entity_id": SELECT}, blocking=True)
+    assert calls[-1].data["entity_id"] == "scene.b"
+    await hass.services.async_call(DOMAIN, "next_scene", {"entity_id": SELECT, "ignore_starting_scene": True}, blocking=True)
+    assert calls[-1].data["entity_id"] == "scene.c"
+    await hass.services.async_call(DOMAIN, "previous_scene", {"entity_id": SELECT, "ignore_starting_scene": True}, blocking=True)
+    assert calls[-1].data["entity_id"] == "scene.b"
+    assert entry.data["start_mode"] == "time" and entry.options == {}
+
+
+async def test_invalid_idle_minutes_are_rejected_before_actions(hass):
+    import voluptuous as vol
+    import pytest
+    await setup(hass)
+    for value in (0, -1, float("inf"), float("nan"), "bad"):
+        with pytest.raises(vol.Invalid):
+            await hass.services.async_call(DOMAIN, "next_scene", {"entity_id": SELECT, "turn_off_on_idle": True, "idle_minutes": value}, blocking=True)
+
+
+async def test_idle_minutes_alone_does_not_enable_turn_off(hass):
+    calls = async_mock_service(hass, "scene", "turn_on")
+    off = async_mock_service(hass, "light", "turn_off")
+    hass.states.async_set("light.room", "on")
+    entry = await setup(hass, start_over_lights={"entity_id": ["light.room"]}, follow_scenes=False)
+    assert entry.runtime_data.last_step_at is None
+    await hass.services.async_call(DOMAIN, "next_scene", {
+        "entity_id": SELECT, "idle_minutes": .001,
+    }, blocking=True)
+    assert calls[-1].data["entity_id"] == "scene.a" and not off

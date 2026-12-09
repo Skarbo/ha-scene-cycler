@@ -4,6 +4,27 @@ next_scene:
       integration: scene_cycler
       domain: select
   fields:
+    turn_off_on_idle:
+      default: false
+      selector:
+        boolean:
+    idle_minutes:
+      default: 5
+      selector:
+        number:
+          min: 0.1
+          max: 1440
+          step: 0.1
+          unit_of_measurement: min
+          mode: box
+    start_over_lights:
+      selector:
+        target:
+          entity:
+            domain: light
+    ignore_starting_scene:
+      selector:
+        boolean:
     transition:
       selector:
         number:
@@ -18,6 +39,27 @@ previous_scene:
       integration: scene_cycler
       domain: select
   fields:
+    turn_off_on_idle:
+      default: false
+      selector:
+        boolean:
+    idle_minutes:
+      default: 5
+      selector:
+        number:
+          min: 0.1
+          max: 1440
+          step: 0.1
+          unit_of_measurement: min
+          mode: box
+    start_over_lights:
+      selector:
+        target:
+          entity:
+            domain: light
+    ignore_starting_scene:
+      selector:
+        boolean:
     transition:
       selector:
         number:

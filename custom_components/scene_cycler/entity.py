@@ -3,9 +3,10 @@
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity import Entity
+from homeassistant.helpers.target import TargetSelection, async_extract_referenced_entity_ids
 
 from .const import DOMAIN
-from .cycle import SceneMissing, SceneNotInCycle
+from .cycle import NoControlledLights, SceneMissing, SceneNotInCycle
 
 # Cycle errors caused by the caller or the cycle's configuration, and their translation keys.
 VALIDATION_ERRORS = ((SceneNotInCycle, "scene_not_in_cycle"), (SceneMissing, "scene_missing"))
@@ -16,6 +17,15 @@ def device_info(entry):
         identifiers={(DOMAIN, entry.entry_id)}, name=entry.title, manufacturer="Scene Cycler",
         entry_type=DeviceEntryType.SERVICE,
     )
+
+
+def resolve_lights(hass, target):
+    """Resolve a light target at action time; never include other entity domains."""
+    if not target:
+        return []
+    selected = async_extract_referenced_entity_ids(hass, TargetSelection(target))
+    return sorted(entity_id for entity_id in selected.referenced | selected.indirectly_referenced
+                  if entity_id.startswith("light."))
 
 
 class SceneCycleEntity(Entity):
@@ -45,6 +55,11 @@ class SceneCycleEntity(Entity):
             raise
         except Exception as err:
             cycle = self._entry.title
+            if isinstance(err, NoControlledLights):
+                raise ServiceValidationError(
+                    translation_domain=DOMAIN, translation_key="no_controlled_lights",
+                    translation_placeholders={"cycle": cycle},
+                ) from err
             for error, key in VALIDATION_ERRORS:
                 if isinstance(err, error):
                     raise ServiceValidationError(

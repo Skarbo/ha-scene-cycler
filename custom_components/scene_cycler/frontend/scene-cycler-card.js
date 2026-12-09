@@ -318,7 +318,7 @@ class SceneCyclerCard extends HTMLElement {
     return `<details class="rules" ${draft || this._rulesOpen ? "open" : ""}>
       <summary>${escapeHtml(names[mode] || "Scene cycle")}</summary>
       <div class="rule-content">
-        <p class="hint">Used when position is unknown or start-over lights are off.</p>
+        <p class="hint">Used when position is unknown or controlled lights are off.</p>
         ${draft ? `<label>Mode<select data-setting="start_mode" ${disabled}>${options(Object.entries(names), mode)}</select></label>` : ""}
         ${mode === "illuminance" ? draft
           ? `<label>Illuminance sensor<select data-setting="illuminance_sensor" required ${disabled}>${options([["", "Choose a sensor"], ...sensors], sensor)}</select></label>`

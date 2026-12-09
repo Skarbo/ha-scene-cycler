@@ -63,12 +63,15 @@ assert go_to({"area_id": "bedroom", "scene": "scene.evening"})["area_id"] == ["b
 assert cv.make_entity_service_schema({})({"label_id": "x"}) == {"label_id": ["x"]}
 assert [s for s, _, _ in pkg.ENTITY_SERVICES] == ["next_scene", "previous_scene", "go_to_scene"]
 assert go_to({"entity_id": "select.a", "scene": "scene.a", "transition": "2.5"})["transition"] == 2.5
-for _, schema, _ in pkg.ENTITY_SERVICES:
+for service, schema, _ in pkg.ENTITY_SERVICES:
     action = cv.make_entity_service_schema(schema)
-    base = {"entity_id": "select.a", "scene": "scene.a"} if "scene" in str(schema) else {"entity_id": "select.a"}
+    base = {"entity_id": "select.a", "scene": "scene.a"} if any(str(key) == "scene" for key in schema) else {"entity_id": "select.a"}
     assert action({**base, "transition": 3})["transition"] == 3.0
     assert action({**base, "transition": 99999})["transition"] == 6553
     assert "transition" not in action(base)
+    if service in ("next_scene", "previous_scene"):
+        assert action(base)["turn_off_on_idle"] is False
+        assert action(base)["idle_minutes"] == 5
     try:
         action({**base, "transition": "slow"})
     except vol.Invalid:
@@ -103,7 +106,7 @@ assert "transition" not in flow._flatten(flow._schema({"transition": 2})({"name"
 assert flow._schema({"transition": 0})({"name": "Test", "scenes": ["scene.first"], "advanced": {"transition": 0}})["advanced"]["transition"] == 0
 strings = json.loads(sources["strings"])
 assert strings == json.loads(sources["en"])
-assert set(strings["exceptions"]) == {"scene_not_in_cycle", "scene_missing", "option_not_found", "activation_failed", "scene_already_in_cycle", "last_scene", "scene_not_found", "no_cycle_targeted"}
+assert set(strings["exceptions"]) == {"scene_not_in_cycle", "scene_missing", "option_not_found", "activation_failed", "scene_already_in_cycle", "last_scene", "scene_not_found", "no_cycle_targeted", "no_controlled_lights"}
 from homeassistant.util.yaml import parse_yaml
 services = parse_yaml(sources["services"])
 manage = sys.modules["scene_cycler.manage"]
@@ -130,6 +133,9 @@ for step in (strings["config"]["step"]["user"], strings["options"]["step"]["init
     assert "transition" in advanced["data"] and "transition" in advanced["data_description"]
 from homeassistant.util.yaml import parse_yaml
 services = parse_yaml(sources["services"])
+for service, schema, _ in pkg.ENTITY_SERVICES:
+    assert set(services[service]["fields"]) == {str(key) for key in schema}
+    assert set(strings["services"][service]["fields"]) == set(services[service]["fields"])
 for name in ("next_scene", "previous_scene", "go_to_scene"):
     assert "transition" in services[name]["fields"] and "transition" in strings["services"][name]["fields"], name
 from homeassistant.components.blueprint.models import Blueprint
@@ -148,9 +154,9 @@ class FakeCycle:
     scenes = ["scene.a", "scene.b", "scene.c"]
     last_scene = "scene.b"
     calls = []
-    async def next_scene(self, transition=None):
+    async def next_scene(self, transition=None, **kwargs):
         self.calls.append(("next", transition))
-    async def previous_scene(self, transition=None):
+    async def previous_scene(self, transition=None, **kwargs):
         raise ValueError("boom")
     async def go_to_scene(self, scene, transition=None):
         if scene == "scene.a":

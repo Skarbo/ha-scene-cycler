@@ -1,5 +1,7 @@
 """Cycle existing Home Assistant scenes."""
 
+import math
+
 import voluptuous as vol
 from homeassistant.const import ATTR_ENTITY_ID, STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import callback
@@ -11,7 +13,6 @@ from homeassistant.helpers.event import async_call_later, async_track_state_chan
 from homeassistant.helpers.service import async_register_platform_entity_service
 from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.storage import Store
-from homeassistant.helpers.target import TargetSelection, async_extract_referenced_entity_ids
 from homeassistant.util import dt as dt_util
 
 from .const import (
@@ -21,7 +22,7 @@ from .const import (
 )
 from .card import async_register_card
 from .cycle import SceneCycle, starting_scene
-from .entity import device_info
+from .entity import device_info, resolve_lights
 from .manage import async_register_manage_services, reloading
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -30,10 +31,26 @@ PLATFORMS = ["select"]
 # Same range as scene.turn_on's transition.
 TRANSITION_SCHEMA = {vol.Optional(ATTR_TRANSITION): vol.All(vol.Coerce(float), vol.Clamp(min=0, max=6553))}
 GO_TO_SCENE_SCHEMA = {vol.Required(ATTR_SCENE): cv.entity_id, **TRANSITION_SCHEMA}
+
+
+def _idle_minutes(value):
+    value = vol.Coerce(float)(value)
+    if not math.isfinite(value) or value <= 0:
+        raise vol.Invalid("Idle minutes must be finite and positive")
+    return value
+
+
+STEP_SCHEMA = {
+    **TRANSITION_SCHEMA,
+    vol.Optional("turn_off_on_idle", default=False): cv.boolean,
+    vol.Optional("idle_minutes", default=5): _idle_minutes,
+    vol.Optional(CONF_START_OVER_LIGHTS): vol.Schema(cv.TARGET_SERVICE_FIELDS),
+    vol.Optional("ignore_starting_scene"): cv.boolean,
+}
 # Entity actions on the cycles' select entities; extra fields per action (target fields are added by HA).
 ENTITY_SERVICES = (
-    (SERVICE_NEXT_SCENE, TRANSITION_SCHEMA, "async_next_scene"),
-    (SERVICE_PREVIOUS_SCENE, TRANSITION_SCHEMA, "async_previous_scene"),
+    (SERVICE_NEXT_SCENE, STEP_SCHEMA, "async_next_scene"),
+    (SERVICE_PREVIOUS_SCENE, STEP_SCHEMA, "async_previous_scene"),
     (SERVICE_GO_TO_SCENE, GO_TO_SCENE_SCHEMA, "async_go_to_scene"),
 )
 
@@ -81,9 +98,7 @@ async def async_setup_entry(hass, entry):
         # Resolved at each Next so lights added to a chosen area, device or label count.
         if not target:
             return []
-        selected = async_extract_referenced_entity_ids(hass, TargetSelection(target))
-        entity_ids = selected.referenced | selected.indirectly_referenced
-        return sorted(entity_id for entity_id in entity_ids if entity_id.startswith("light."))
+        return resolve_lights(hass, target)
 
     default_transition = values.get(CONF_TRANSITION)
 
@@ -97,7 +112,7 @@ async def async_setup_entry(hass, entry):
         await hass.services.async_call("scene", "turn_on", data, blocking=True)
 
     async def save(scene):
-        await store.async_save({"last_scene": scene})
+        await store.async_save({"last_scene": scene, "last_step_at": cycle.last_step_at})
 
     mode = values.get("start_mode", "default")
 
@@ -109,6 +124,7 @@ async def async_setup_entry(hass, entry):
     cycle = SceneCycle(
         values[CONF_SCENES], start_over_lights, saved.get("last_scene"), state, activate, save,
         choose_start if mode in ("time", "illuminance") else None,
+        last_step_at=saved.get("last_step_at"),
     )
     entry.runtime_data = cycle
     if values.get(CONF_FOLLOW_SCENES, True):
