@@ -127,7 +127,7 @@ class SceneCyclerCard extends HTMLElement {
     const signature = JSON.stringify([
       config, device?.name, device?.name_by_user, select, state, sceneStates, hass.user?.is_admin, this._pending, this._editing,
       Boolean(this._ruleDraft), this._ruleDraft?.start_mode, this._ruleDraft?.time_rules.length,
-      this._ruleDraft?.illuminance_rules.length, this._ruleError,
+      this._ruleDraft?.illuminance_rules.length, this._ruleDraft?.sun_rules.length, this._ruleError,
     ]);
     if (signature === this._signature) return;
     this._signature = signature;
