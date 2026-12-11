@@ -99,6 +99,22 @@ async def test_sun_start_uses_elevation_and_fallback(hass):
     assert calls[-1].data["entity_id"] == "scene.a"
 
 
+async def test_off_step_turns_off_lights_and_restores_position(hass):
+    calls = async_mock_service(hass, "scene", "turn_on")
+    off = async_mock_service(hass, "light", "turn_off")
+    hass.states.async_set("light.configured", "on")
+    entry = await setup(hass, off_step=True, start_over_lights={"entity_id": ["light.configured"]}, follow_scenes=False)
+    await hass.services.async_call(DOMAIN, "go_to_scene", {"entity_id": SELECT, "scene": "scene.b"}, blocking=True)
+    await hass.services.async_call(DOMAIN, "next_scene", {"entity_id": SELECT}, blocking=True)
+    assert off[-1].data["entity_id"] == ["light.configured"]
+    assert hass.states.get(SELECT).attributes["off_step_active"] is True
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass.states.get(SELECT).attributes["off_step_active"] is True
+    await hass.services.async_call(DOMAIN, "next_scene", {"entity_id": SELECT}, blocking=True)
+    assert calls[-1].data["entity_id"] == "scene.a"
+
+
 async def test_idle_off_override_context_transition_and_reload(hass, hass_admin_user):
     from homeassistant.core import Context
     calls = async_mock_service(hass, "scene", "turn_on")

@@ -7,7 +7,7 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.event import async_track_state_change_event
 
 from .const import DOMAIN
-from .cycle import scene_labels
+from .cycle import OFF_STEP, scene_labels
 from .entity import SceneCycleEntity, resolve_lights
 
 
@@ -54,6 +54,7 @@ class SceneCycleSelect(SceneCycleEntity, SelectEntity):
         values = self._entry.options or self._entry.data
         return {
             "scene_entity_ids": list(self.cycle.scenes), "scene_entity_id": current,
+            "off_step_active": self.cycle.last_scene == OFF_STEP,
             "starting_scene": {
                 "start_mode": values.get("start_mode", "default"),
                 "illuminance_sensor": values.get("illuminance_sensor", ""),

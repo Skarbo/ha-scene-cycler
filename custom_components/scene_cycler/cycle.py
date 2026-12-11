@@ -101,17 +101,21 @@ def move_scene(scenes, scene, position):
 
 
 class NoControlledLights(ValueError):
-    """Idle-off needs an explicit target that resolves to at least one light."""
+    """Turning lights off needs a target that resolves to at least one light."""
+
+
+OFF_STEP = "__off_step__"
 
 
 class SceneCycle:
     """Serialize activations and remember only successfully applied scenes."""
 
     def __init__(self, scenes, start_over_lights, last_scene, get_state, activate, save, choose_start=None,
-                 last_step_at=None, now=None):
+                 last_step_at=None, now=None, off_step=False):
         """start_over_lights() returns the light entity IDs to check at each Next (resolved then, so new
         lights in a chosen area count)."""
         self.scenes = scenes
+        self.off_step = off_step
         self._start_over_lights = start_over_lights
         self.last_scene = last_scene
         self._get_state = get_state
@@ -140,6 +144,8 @@ class SceneCycle:
         def choose(lights):
             if self.last_scene not in self.scenes or (not ignore_starting_scene and self._should_start_over(lights)):
                 return self._choose_start() if self._choose_start and not ignore_starting_scene else self.scenes[0]
+            if self.off_step and self.last_scene == self.scenes[-1]:
+                return OFF_STEP
             return self.scenes[(self.scenes.index(self.last_scene) + 1) % len(self.scenes)]
         return await self._apply(choose, transition, step=True, turn_off_after=turn_off_after,
                                  start_over_lights=start_over_lights, turn_off=turn_off)
@@ -159,6 +165,8 @@ class SceneCycle:
 
         Start-over lights restart only in time and illuminance modes (with choose_start)."""
         def choose(lights):
+            if self.last_scene == OFF_STEP:
+                return self.scenes[-1]
             if self._choose_start and not ignore_starting_scene and (self.last_scene not in self.scenes or self._should_start_over(lights)):
                 return self._choose_start()
             if self.last_scene not in self.scenes:
@@ -197,7 +205,7 @@ class SceneCycle:
         activated maps scene entity IDs to their last activation time (comparable values, None if
         never). Returns True if the position was set.
         """
-        if self.last_scene in self.scenes:
+        if self.last_scene in self.scenes or self.last_scene == OFF_STEP:
             return False
         times = {scene: activated.get(scene) for scene in self.scenes}
         known = [scene for scene in self.scenes if times[scene] is not None]
@@ -205,7 +213,7 @@ class SceneCycle:
             return False
         latest = max(known, key=times.get)
         async with self._lock:
-            if self.last_scene in self.scenes:
+            if self.last_scene in self.scenes or self.last_scene == OFF_STEP:
                 return False
             self.last_scene = latest
             await self._save(latest)
@@ -227,9 +235,14 @@ class SceneCycle:
                     await self._save(self.last_scene)
                     return None
             scene = choose(lights) if step else choose()
-            if self._get_state(scene) is None:
-                raise SceneMissing(scene)
-            await self._activate(scene, transition)
+            if scene == OFF_STEP:
+                if not lights:
+                    raise NoControlledLights()
+                await turn_off(lights, transition)
+            else:
+                if self._get_state(scene) is None:
+                    raise SceneMissing(scene)
+                await self._activate(scene, transition)
             self.last_scene = scene
             if step:
                 self.last_step_at = self._now()

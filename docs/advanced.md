@@ -44,6 +44,10 @@ Choose **Sun elevation-based** and set minimum elevations in degrees from −90 
 
 When the sun entity or elevation is unavailable, invalid, or below every minimum, the first scene is used. An empty rule list also uses the first scene. Removing a scene removes its sun rules. Elevation changes alone do not activate a scene.
 
+### Off-step
+
+Enable **Turn lights off after last scene** and select **Lights to control**. Next turns those lights off after the last scene. The following Next starts the cycle again, using its starting-scene rules. Previous from the off-step returns to the last scene. The card shows Off; the select entity has an unknown state because Off is not a scene. An action can override the lights and transition; if no lights resolve, the action fails without changing position.
+
 ### Advanced settings
 
 **Follow scenes turned on elsewhere** is enabled by default. When another control activates a scene in the cycle, the next press continues from it. Each cycle has a select entity, named after the cycle, showing its current scene. Choosing an option jumps to that scene.

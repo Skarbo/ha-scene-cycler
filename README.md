@@ -34,6 +34,7 @@ Time/lux starting scenes apply when position is unknown or controlled lights are
 | **Lights to control** | Lights, devices, areas or labels used for lights-off restart and optional idle-off. Unknown/unavailable lights are ignored. |
 | **Illuminance sensor** | Sensor measured in lux (`lx`), used by Illuminance-based mode. |
 | **Advanced → Follow scenes turned on elsewhere** | Continue from a scene activated by another control. Enabled by default. |
+| **Advanced → Turn lights off after last scene** | Add an off-step to Next using Lights to control. Disabled by default. |
 | **Advanced → Transition** | Fade time in seconds, where supported. Actions can override it. |
 
 ## Dashboard

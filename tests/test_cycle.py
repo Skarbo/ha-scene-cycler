@@ -37,6 +37,35 @@ class CycleTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await first.next_scene(), "scene.a")
         self.assertEqual(await second.next_scene(), "scene.b")
 
+    async def test_off_step_and_restart(self):
+        cycle = self.cycle(last="scene.b", lights=["light.reset"])
+        cycle.off_step = True
+        off_calls = []
+        async def turn_off(lights, transition):
+            off_calls.append((lights, transition))
+        await cycle.next_scene(2, turn_off=turn_off)
+        self.assertEqual(off_calls, [(["light.reset"], 2)])
+        self.assertEqual(cycle.last_scene, module.OFF_STEP)
+        self.assertEqual(self.saved[-1], module.OFF_STEP)
+        self.assertFalse(await cycle.fill_unknown({"scene.a": 1}))
+        self.assertEqual(await cycle.previous_scene(turn_off=turn_off), "scene.b")
+        await cycle.next_scene(turn_off=turn_off)
+        self.assertEqual(await cycle.next_scene(turn_off=turn_off), "scene.a")
+
+    async def test_off_step_failure_keeps_position(self):
+        cycle = self.cycle(last="scene.b")
+        cycle.off_step = True
+        with self.assertRaises(module.NoControlledLights):
+            await cycle.next_scene(turn_off=lambda *args: None)
+        self.assertEqual(cycle.last_scene, "scene.b")
+        cycle._start_over_lights = lambda: ["light.reset"]
+        async def fail(*args):
+            raise RuntimeError("failed")
+        with self.assertRaises(RuntimeError):
+            await cycle.next_scene(turn_off=fail)
+        self.assertEqual(cycle.last_scene, "scene.b")
+        self.assertEqual(self.saved, [])
+
     async def test_restart_and_reordered_or_removed_scene(self):
         self.assertEqual(await self.cycle(last="scene.a").next_scene(), "scene.b")
         self.assertEqual(await self.cycle(scenes=["scene.b", "scene.a", "scene.c"], last="scene.a").next_scene(), "scene.c")

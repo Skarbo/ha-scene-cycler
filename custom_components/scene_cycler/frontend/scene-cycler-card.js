@@ -179,7 +179,7 @@ class SceneCyclerCard extends HTMLElement {
     const options = select?.attributes.options || [];
     const label = (i) => options[i] ?? this._hass.states[ids[i]]?.attributes.friendly_name ?? ids[i];
     const current = ids.indexOf(select?.attributes.scene_entity_id);
-    const sceneText = !available ? "Unavailable" : current >= 0 ? label(current) : "No scene yet";
+    const sceneText = !available ? "Unavailable" : current >= 0 ? label(current) : select?.attributes.off_step_active ? "Off" : "No scene yet";
     const locked = !available;
     // Scene controls stay disabled while one of the card's own actions runs.
     const off = locked || this._pending ? "disabled" : "";

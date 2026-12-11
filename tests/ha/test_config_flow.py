@@ -25,7 +25,7 @@ async def test_user_flow_creates_cycle(hass):
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == "Evening"
     assert result["data"] == {
-        "name": "Evening", "scenes": SCENES, "start_over_lights": target, "follow_scenes": True, "transition": 2,
+        "name": "Evening", "scenes": SCENES, "start_over_lights": target, "follow_scenes": True, "transition": 2, "off_step": False,
     }
     entry = result["result"]
     assert (entry.version, entry.minor_version) == (1, 4)
@@ -80,7 +80,7 @@ async def test_options_flow_edits_cycle_and_reloads(hass):
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
     assert entry.title == "Renamed"
-    assert entry.options == {"name": "Renamed", "scenes": ["scene.b", "scene.a"], "follow_scenes": False}
+    assert entry.options == {"name": "Renamed", "scenes": ["scene.b", "scene.a"], "follow_scenes": False, "off_step": False}
     assert entry.data == data
     assert entry.state is config_entries.ConfigEntryState.LOADED
     assert entry.runtime_data is not old_cycle

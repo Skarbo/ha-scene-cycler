@@ -36,6 +36,7 @@ def _schema(values=None):
     )
     fields[vol.Optional("advanced")] = section(vol.Schema({
         vol.Optional(CONF_FOLLOW_SCENES, default=values.get(CONF_FOLLOW_SCENES, True)): bool,
+        vol.Optional("off_step", default=values.get("off_step", False)): bool,
         vol.Optional(CONF_TRANSITION, description=_suggest(values, CONF_TRANSITION)): selector.selector(
             {"number": {"min": 0, "max": 300, "step": 0.1, "unit_of_measurement": "s", "mode": "box"}}
         ),
@@ -210,6 +211,7 @@ class SceneCyclerOptionsFlow(StartingRulesFlow, config_entries.OptionsFlow):
             old = self.config_entry.options or self.config_entry.data
             if not advanced_present:
                 user_input[CONF_FOLLOW_SCENES] = old.get(CONF_FOLLOW_SCENES, True)
+                user_input["off_step"] = old.get("off_step", False)
                 if CONF_TRANSITION in old:
                     user_input[CONF_TRANSITION] = old[CONF_TRANSITION]
             self.values = prune_rules({**old, **user_input}, user_input[CONF_SCENES])

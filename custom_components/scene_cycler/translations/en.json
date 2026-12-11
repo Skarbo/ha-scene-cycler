@@ -21,11 +21,13 @@
             "name": "Advanced",
             "data": {
               "follow_scenes": "Follow scenes turned on elsewhere",
-              "transition": "Transition (optional)"
+              "transition": "Transition (optional)",
+              "off_step": "Turn lights off after last scene"
             },
             "data_description": {
               "follow_scenes": "When a scene of this cycle is turned on by something else, continue from it.",
-              "transition": "Seconds to fade into each scene, for lights that support it. Actions can override it."
+              "transition": "Seconds to fade into each scene, for lights that support it. Actions can override it.",
+              "off_step": "Next turns Lights to control off after the last scene. The next press starts the cycle again."
             }
           }
         }
@@ -136,11 +138,13 @@
             "name": "Advanced",
             "data": {
               "follow_scenes": "Follow scenes turned on elsewhere",
-              "transition": "Transition (optional)"
+              "transition": "Transition (optional)",
+              "off_step": "Turn lights off after last scene"
             },
             "data_description": {
               "follow_scenes": "When a scene of this cycle is turned on by something else, continue from it.",
-              "transition": "Seconds to fade into each scene, for lights that support it. Actions can override it."
+              "transition": "Seconds to fade into each scene, for lights that support it. Actions can override it.",
+              "off_step": "Next turns Lights to control off after the last scene. The next press starts the cycle again."
             }
           }
         }
@@ -388,7 +392,7 @@
       "message": "Choose at least one Scene Cycler cycle."
     },
     "no_controlled_lights": {
-      "message": "Choose lights to control for cycle {cycle}, or disable Turn off on idle press."
+      "message": "Choose lights to control for cycle {cycle}, or disable the turn-off option."
     },
     "invalid_rules": {
       "message": "Rules need unique thresholds and valid illuminance or sun elevation values."

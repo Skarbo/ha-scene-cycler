@@ -127,7 +127,7 @@ async def async_setup_entry(hass, entry):
     cycle = SceneCycle(
         values[CONF_SCENES], start_over_lights, saved.get("last_scene"), state, activate, save,
         choose_start if mode in ("time", "illuminance", "sun") else None,
-        last_step_at=saved.get("last_step_at"),
+        last_step_at=saved.get("last_step_at"), off_step=values.get("off_step", False),
     )
     entry.runtime_data = cycle
     if values.get(CONF_FOLLOW_SCENES, True):
