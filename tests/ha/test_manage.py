@@ -9,7 +9,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry, async_
 
 from custom_components.scene_cycler.const import DOMAIN
 
-SELECT = "select.evening_scene"
+SELECT = "select.evening"
 
 
 async def setup(hass, title="Evening", scenes=("scene.a", "scene.b"), options=None):
@@ -96,7 +96,7 @@ async def test_last_scene_and_no_cycle(hass):
 async def test_several_cycles_all_or_none(hass):
     first = await setup(hass)
     second = await setup(hass, title="Night", scenes=("scene.a", "scene.c"))
-    targets = [SELECT, "select.night_scene"]
+    targets = [SELECT, "select.night"]
     with pytest.raises(ServiceValidationError):
         await hass.services.async_call(DOMAIN, "add_scene", {"entity_id": targets, "scene": "scene.c"}, blocking=True)
     assert first.runtime_data.scenes == ["scene.a", "scene.b"]
@@ -183,7 +183,7 @@ async def test_starting_rules_multiple_targets_all_or_none(hass):
     second = await setup(hass, title="Night", scenes=("scene.b", "scene.c"))
     with pytest.raises(ServiceValidationError):
         await hass.services.async_call(DOMAIN, "set_starting_scene", {
-            "entity_id": [SELECT, "select.night_scene"], "start_mode": "time", "illuminance_rules": [],
+            "entity_id": [SELECT, "select.night"], "start_mode": "time", "illuminance_rules": [],
             "time_rules": [{"time": "07:00", "scene": "scene.a"}],
         }, blocking=True)
     assert first.options == second.options == {}

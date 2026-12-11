@@ -7,7 +7,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry, async_
 from custom_components.scene_cycler.const import DOMAIN
 from custom_components.scene_cycler.cycle import SceneCycle
 
-SELECT = "select.evening_scene"
+SELECT = "select.evening"
 
 
 async def setup(hass, scenes=("scene.a", "scene.b"), **values):

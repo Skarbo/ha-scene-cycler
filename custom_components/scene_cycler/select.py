@@ -18,7 +18,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
 class SceneCycleSelect(SceneCycleEntity, SelectEntity):
     """Options are scene friendly names in cycle order, mapped back to entity IDs."""
 
-    _attr_name = "Scene"
+    _attr_name = None  # Main feature: entity takes the device (cycle) name.
     _attr_icon = "mdi:palette"
     _attr_translation_key = "scene"
 

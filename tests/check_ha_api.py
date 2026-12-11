@@ -146,7 +146,7 @@ from homeassistant.const import ATTR_FRIENDLY_NAME
 from homeassistant.exceptions import HomeAssistantError
 entry = types.SimpleNamespace(entry_id="entry-id", title="Test cycle", runtime_data=None, options={}, data={})
 select = sys.modules["scene_cycler.select"].SceneCycleSelect(entry)
-assert select.unique_id == "entry-id_scene" and select.name == "Scene" and select.has_entity_name
+assert select.unique_id == "entry-id_scene" and select.name is None and select.has_entity_name
 assert select.device_info["identifiers"] == {("scene_cycler", "entry-id")} and select.device_info["name"] == "Test cycle"
 cycle_mod = sys.modules["scene_cycler.cycle"]
 from homeassistant.exceptions import ServiceValidationError
