@@ -22,11 +22,7 @@ def _schema(values=None):
         vol.Required(CONF_NAME, default=values.get(CONF_NAME, "")): str,
     }
     fields[vol.Optional("start_mode", default=values.get("start_mode", "default"))] = selector.selector({
-        "select": {"mode": "dropdown", "options": [
-            {"value": "default", "label": "Scene cycle"},
-            {"value": "time", "label": "Time-based"},
-            {"value": "illuminance", "label": "Illuminance-based"},
-        ]}
+        "select": {"mode": "dropdown", "translation_key": "start_mode", "options": ["default", "time", "illuminance"]}
     })
     fields[vol.Required(CONF_SCENES, default=values.get(CONF_SCENES, []))] = selector.selector(
         {"entity": {"filter": [{"domain": "scene"}], "multiple": True, "reorder": True}}

@@ -143,6 +143,7 @@ set_starting_scene:
       required: true
       selector:
         select:
+          translation_key: start_mode
           options:
             - default
             - time

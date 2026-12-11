@@ -40,7 +40,7 @@ If the reading is invalid, unavailable or below every minimum, the first scene i
 
 ### Advanced settings
 
-**Follow scenes turned on elsewhere** is enabled by default. When another control activates a scene in the cycle, the next press continues from it. Each cycle has a select entity showing its current scene; choosing an option jumps to that scene.
+**Follow scenes turned on elsewhere** is enabled by default. When another control activates a scene in the cycle, the next press continues from it. Each cycle has a select entity, named after the cycle, showing its current scene. Choosing an option jumps to that scene.
 
 **Transition** sets the fade time in seconds for devices that support it. Individual actions can override it.
 

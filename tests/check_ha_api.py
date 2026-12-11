@@ -106,7 +106,7 @@ assert "transition" not in flow._flatten(flow._schema({"transition": 2})({"name"
 assert flow._schema({"transition": 0})({"name": "Test", "scenes": ["scene.first"], "advanced": {"transition": 0}})["advanced"]["transition"] == 0
 strings = json.loads(sources["strings"])
 assert strings == json.loads(sources["en"])
-assert set(strings["exceptions"]) == {"scene_not_in_cycle", "scene_missing", "option_not_found", "activation_failed", "scene_already_in_cycle", "last_scene", "scene_not_found", "no_cycle_targeted", "no_controlled_lights"}
+assert set(strings["exceptions"]) == {"scene_not_in_cycle", "scene_missing", "option_not_found", "activation_failed", "scene_already_in_cycle", "last_scene", "scene_not_found", "no_cycle_targeted", "no_controlled_lights", "invalid_rules", "invalid_sensor", "rule_scene_not_in_cycle"}
 from homeassistant.util.yaml import parse_yaml
 services = parse_yaml(sources["services"])
 manage = sys.modules["scene_cycler.manage"]
@@ -205,7 +205,7 @@ for coro, validation, key, placeholders in (
     assert key in strings["exceptions"]
     message = strings["exceptions"][key]["message"].format(**placeholders)
     assert message.count("Scene Cycler could not") == 0 and message.count(":") <= 1, message
-assert select.translation_key == "scene"
+assert select.translation_key is None
 import hashlib, pathlib, tempfile
 card = sys.modules["scene_cycler.card"]
 js = pathlib.Path(tempfile.mkdtemp()) / "scene-cycler-card.js"

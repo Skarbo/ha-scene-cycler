@@ -155,7 +155,9 @@ class SceneCycle:
 
     async def previous_scene(self, transition=None, *, turn_off_after=None, start_over_lights=None,
                              ignore_starting_scene=False, turn_off=None):
-        """Apply the previous scene, wrapping to the last; start-over lights are ignored."""
+        """Apply the previous scene, wrapping to the last.
+
+        Start-over lights restart only in time and illuminance modes (with choose_start)."""
         def choose(lights):
             if self._choose_start and not ignore_starting_scene and (self.last_scene not in self.scenes or self._should_start_over(lights)):
                 return self._choose_start()

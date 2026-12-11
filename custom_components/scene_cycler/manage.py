@@ -80,17 +80,20 @@ def _starting_handler(hass):
             rules = values[f"{mode}_rules"]
             points = [rule[key] for rule in rules]
             if len(points) != len(set(points)) or (mode == "illuminance" and any(not math.isfinite(p) or p < 0 for p in points)):
-                raise ServiceValidationError("Rules need unique times or finite, non-negative minimum lux values.")
+                raise ServiceValidationError(translation_domain=DOMAIN, translation_key="invalid_rules")
             values[f"{mode}_rules"] = sorted(rules, key=lambda rule: rule[key])
         if values["start_mode"] == "illuminance":
             sensor = hass.states.get(values["illuminance_sensor"])
             if sensor is None or not sensor.entity_id.startswith("sensor.") or sensor.attributes.get("unit_of_measurement") != "lx":
-                raise ServiceValidationError("Choose an illuminance sensor measured in lx.")
+                raise ServiceValidationError(translation_domain=DOMAIN, translation_key="invalid_sensor")
         updates = []
         for entry in await _async_targeted_entries(hass, call):
             old = dict(entry.options or entry.data)
             if any(rule["scene"] not in old[CONF_SCENES] for mode in ("time", "illuminance") for rule in values[f"{mode}_rules"]):
-                raise ServiceValidationError("Every rule must use a scene in the targeted cycle.")
+                raise ServiceValidationError(
+                    translation_domain=DOMAIN, translation_key="rule_scene_not_in_cycle",
+                    translation_placeholders={"cycle": entry.title},
+                )
             if any(old.get(key) != value for key, value in values.items()):
                 updates.append((entry, {**old, **values}))
         await _async_apply(hass, updates)

@@ -20,7 +20,6 @@ class SceneCycleSelect(SceneCycleEntity, SelectEntity):
 
     _attr_name = None  # Main feature: entity takes the device (cycle) name.
     _attr_icon = "mdi:palette"
-    _attr_translation_key = "scene"
 
     def __init__(self, entry):
         super().__init__(entry, "scene")

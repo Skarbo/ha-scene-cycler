@@ -185,7 +185,7 @@
   "services": {
     "next_scene": {
       "name": "Next scene",
-      "description": "Step through the targeted cycles, or optionally turn off controlled lights after an idle interval.",
+      "description": "Activate the next scene in the targeted cycles, or optionally turn off controlled lights after an idle interval.",
       "fields": {
         "transition": {
           "name": "Transition",
@@ -211,7 +211,7 @@
     },
     "previous_scene": {
       "name": "Previous scene",
-      "description": "Step through the targeted cycles, or optionally turn off controlled lights after an idle interval.",
+      "description": "Activate the previous scene in the targeted cycles, or optionally turn off controlled lights after an idle interval.",
       "fields": {
         "transition": {
           "name": "Transition",
@@ -245,7 +245,7 @@
         },
         "transition": {
           "name": "Transition",
-          "description": "Seconds to fade into the scene, for lights that support it. Overrides the cycle's transition."
+          "description": "Seconds to fade into the scene, for lights that support it. Overrides the cycle’s transition."
         }
       }
     },
@@ -293,7 +293,7 @@
       "fields": {
         "start_mode": {
           "name": "Mode",
-          "description": "Scene cycle, time-based, or illuminance-based."
+          "description": "How the cycle picks its starting scene."
         },
         "time_rules": {
           "name": "Time rules",
@@ -337,12 +337,30 @@
     },
     "no_controlled_lights": {
       "message": "Choose lights to control for cycle {cycle}, or disable Turn off on idle press."
+    },
+    "invalid_rules": {
+      "message": "Rules need unique times, and minimum illuminance values that are finite and not negative."
+    },
+    "invalid_sensor": {
+      "message": "Choose an illuminance sensor measured in lx."
+    },
+    "rule_scene_not_in_cycle": {
+      "message": "Every rule must use a scene in cycle {cycle}."
     }
   },
   "issues": {
     "missing_scenes": {
       "title": "Scene cycle {cycle} has missing scenes",
       "description": "Scene cycle {cycle} uses scenes that do not exist: {scenes}. The cycle fails when it reaches them. Restore the scenes, or remove them from the cycle: in its Configure dialog under Settings → Devices & services → Scene Cycler, or with the Scene Cycler card's scene editing."
+    }
+  },
+  "selector": {
+    "start_mode": {
+      "options": {
+        "default": "Scene cycle",
+        "time": "Time-based",
+        "illuminance": "Illuminance-based"
+      }
     }
   }
 }

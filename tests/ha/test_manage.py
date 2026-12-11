@@ -153,8 +153,9 @@ async def test_starting_rules_save_sort_reload_and_preserve_settings(hass):
 ])
 async def test_starting_rules_invalid_changes_nothing(hass, rules):
     entry = await setup(hass)
-    with pytest.raises(ServiceValidationError):
+    with pytest.raises(ServiceValidationError) as err:
         await call(hass, "set_starting_scene", start_mode="default", time_rules=[], illuminance_rules=rules)
+    assert err.value.translation_key == ("rule_scene_not_in_cycle" if rules[0]["scene"] == "scene.c" else "invalid_rules")
     assert entry.options == {}
 
 
@@ -165,8 +166,9 @@ async def test_starting_rules_sensor_duplicates_and_admin(hass, hass_admin_user,
         await call(hass, "set_starting_scene", context=Context(user_id=hass_read_only_user.id), **data)
     for unit in (None, "%"):
         hass.states.async_set("sensor.lux", "10", {"unit_of_measurement": unit})
-        with pytest.raises(ServiceValidationError):
+        with pytest.raises(ServiceValidationError) as err:
             await call(hass, "set_starting_scene", **data)
+        assert err.value.translation_key == "invalid_sensor"
     hass.states.async_set("sensor.lux", "unavailable", {"unit_of_measurement": "lx"})
     await call(hass, "set_starting_scene", context=Context(user_id=hass_admin_user.id), **data)
     assert entry.options["illuminance_sensor"] == "sensor.lux"

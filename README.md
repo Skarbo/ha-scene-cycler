@@ -38,7 +38,7 @@ Time/lux starting scenes apply when position is unknown or controlled lights are
 
 ## Dashboard
 
-Add a **Scene Cycler** card and choose **List**, **Grid** or **Button**. Tap a scene to activate it, or use Previous/Next. The button layout uses tap for Next and hold for details. A cycle’s select entity can also choose scenes directly.
+Add a **Scene Cycler** card and choose **List**, **Grid** or **Button**. Tap a scene to activate it, or use Previous/Next. The button layout uses tap for Next and hold for details. Each cycle has a select entity named after the cycle, showing its current scene. Choosing an option activates that scene.
 
 List/grid cards show collapsible time/lux rules. Administrators can edit scenes, mode, sensor and rule rows. **Save** applies the rule draft; **Cancel** discards it. Saving rules never activates a scene.
 
