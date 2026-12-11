@@ -159,6 +159,16 @@ async def test_starting_rules_invalid_changes_nothing(hass, rules):
     assert entry.options == {}
 
 
+async def test_sun_rules_validation_and_legacy_action(hass):
+    entry = await setup(hass)
+    data = {"start_mode": "sun", "time_rules": [], "illuminance_rules": []}
+    await call(hass, "set_starting_scene", **data, sun_rules=[{"minimum": -6, "scene": "scene.b"}])
+    with pytest.raises(ServiceValidationError):
+        await call(hass, "set_starting_scene", **data, sun_rules=[{"minimum": -91, "scene": "scene.b"}])
+    await call(hass, "set_starting_scene", **data)
+    assert entry.options["sun_rules"] == [{"minimum": -6, "scene": "scene.b"}]
+
+
 async def test_starting_rules_sensor_duplicates_and_admin(hass, hass_admin_user, hass_read_only_user):
     entry = await setup(hass)
     data = {"start_mode": "illuminance", "time_rules": [], "illuminance_rules": [{"minimum": 50, "scene": "scene.a"}], "illuminance_sensor": "sensor.lux"}

@@ -64,9 +64,10 @@ def async_register_manage_services(hass):
         async_register_admin_service(hass, DOMAIN, service, handle, cv.make_entity_service_schema(fields))
     async_register_admin_service(
         hass, DOMAIN, "set_starting_scene", _starting_handler(hass), cv.make_entity_service_schema({
-            vol.Required("start_mode"): vol.In(("default", "time", "illuminance")),
+            vol.Required("start_mode"): vol.In(("default", "time", "illuminance", "sun")),
             vol.Required("time_rules"): [{vol.Required("time"): cv.time, vol.Required("scene"): SCENE}],
             vol.Required("illuminance_rules"): [{vol.Required("minimum"): vol.Coerce(float), vol.Required("scene"): SCENE}],
+            vol.Optional("sun_rules"): [{vol.Required("minimum"): vol.Coerce(float), vol.Required("scene"): SCENE}],
             vol.Optional("illuminance_sensor", default=""): str,
         }),
     )
@@ -74,12 +75,14 @@ def async_register_manage_services(hass):
 
 def _starting_handler(hass):
     async def handle(call):
-        values = {key: call.data[key] for key in ("start_mode", "time_rules", "illuminance_rules", "illuminance_sensor")}
+        values = {key: call.data[key] for key in ("start_mode", "time_rules", "illuminance_rules", "sun_rules", "illuminance_sensor") if key in call.data}
         values["time_rules"] = [{**rule, "time": rule["time"].strftime("%H:%M:%S")} for rule in values["time_rules"]]
-        for mode, key in (("time", "time"), ("illuminance", "minimum")):
+        for mode, key in (("time", "time"), ("illuminance", "minimum"), ("sun", "minimum")):
+            if f"{mode}_rules" not in values:
+                continue
             rules = values[f"{mode}_rules"]
             points = [rule[key] for rule in rules]
-            if len(points) != len(set(points)) or (mode == "illuminance" and any(not math.isfinite(p) or p < 0 for p in points)):
+            if len(points) != len(set(points)) or (mode != "time" and any(not math.isfinite(p) or (mode == "illuminance" and p < 0) or (mode == "sun" and not -90 <= p <= 90) for p in points)):
                 raise ServiceValidationError(translation_domain=DOMAIN, translation_key="invalid_rules")
             values[f"{mode}_rules"] = sorted(rules, key=lambda rule: rule[key])
         if values["start_mode"] == "illuminance":
@@ -89,7 +92,7 @@ def _starting_handler(hass):
         updates = []
         for entry in await _async_targeted_entries(hass, call):
             old = dict(entry.options or entry.data)
-            if any(rule["scene"] not in old[CONF_SCENES] for mode in ("time", "illuminance") for rule in values[f"{mode}_rules"]):
+            if any(rule["scene"] not in old[CONF_SCENES] for mode in ("time", "illuminance", "sun") for rule in values.get(f"{mode}_rules", [])):
                 raise ServiceValidationError(
                     translation_domain=DOMAIN, translation_key="rule_scene_not_in_cycle",
                     translation_placeholders={"cycle": entry.title},

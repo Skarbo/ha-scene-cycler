@@ -148,12 +148,16 @@ set_starting_scene:
             - default
             - time
             - illuminance
+            - sun
     time_rules:
       required: true
       selector:
         object:
     illuminance_rules:
       required: true
+      selector:
+        object:
+    sun_rules:
       selector:
         object:
     illuminance_sensor:

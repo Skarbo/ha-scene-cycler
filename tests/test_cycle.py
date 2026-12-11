@@ -299,6 +299,12 @@ class StartingSceneTests(unittest.IsolatedAsyncioTestCase):
         for current, expected in [(time(6, 59), "scene.b"), (time(7), "scene.a"), (time(20), "scene.b")]:
             self.assertEqual(module.starting_scene("time", rules, ["scene.a", "scene.b"], current), expected)
 
+    def test_sun_thresholds_and_invalid_readings(self):
+        rules = [{"minimum": -6, "scene": "scene.b"}, {"minimum": 20, "scene": "scene.c"}]
+        scenes = ["scene.a", "scene.b", "scene.c"]
+        for reading, expected in [(-7, "scene.a"), (-6, "scene.b"), (20, "scene.c"), (None, "scene.a"), (float("nan"), "scene.a"), (91, "scene.a")]:
+            self.assertEqual(module.starting_scene("sun", rules, scenes, illuminance=reading), expected)
+
     def test_illuminance_thresholds_and_invalid_readings(self):
         rules = [{"minimum": 50, "scene": "scene.b"}, {"minimum": 300, "scene": "scene.c"}]
         scenes = ["scene.a", "scene.b", "scene.c"]

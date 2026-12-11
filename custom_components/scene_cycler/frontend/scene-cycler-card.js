@@ -290,7 +290,7 @@ class SceneCyclerCard extends HTMLElement {
     if (!stored) return "";
     const draft = admin ? this._ruleDraft : undefined;
     const values = draft || stored;
-    const names = { default: "Scene cycle", time: "Time-based", illuminance: "Illuminance-based" };
+    const names = { default: "Scene cycle", time: "Time-based", illuminance: "Illuminance-based", sun: "Sun elevation-based" };
     const mode = values.start_mode;
     const rules = values[`${mode}_rules`] || [];
     const ids = state.attributes.scene_entity_ids || [];
@@ -301,14 +301,14 @@ class SceneCyclerCard extends HTMLElement {
     const rows = rules.map((rule, i) => {
       const key = mode === "time" ? "time" : "minimum";
       if (draft) return `<div class="rule-row">
-        <label>${mode === "time" ? "From" : "Minimum lux"}<input data-rule="${i}" data-field="${key}" type="${mode === "time" ? "time" : "number"}"
-          ${mode === "time" ? 'step="1"' : 'min="0" step="any"'} value="${escapeHtml(rule[key])}" required ${disabled}></label>
+        <label>${mode === "time" ? "From" : mode === "sun" ? "Minimum elevation" : "Minimum lux"}<input data-rule="${i}" data-field="${key}" type="${mode === "time" ? "time" : "number"}"
+          ${mode === "time" ? 'step="1"' : mode === "sun" ? 'min="-90" max="90" step="any"' : 'min="0" step="any"'} value="${escapeHtml(rule[key])}" required ${disabled}></label>
         <label>Scene<select data-rule="${i}" data-field="scene" ${disabled}>${options(ids.map(id => [id, label(id)]), rule.scene)}</select></label>
         <button class="icon" data-rule-remove="${i}" aria-label="Remove rule ${i + 1}" ${disabled}><ha-icon icon="mdi:delete-outline"></ha-icon></button>
       </div>`;
       const next = rules[(i + 1) % rules.length];
       const range = mode === "time" ? `${rule.time.slice(0, 5)}<small>Until ${next.time.slice(0, 5)}</small>`
-        : `${rule.minimum} lx<small>${i + 1 < rules.length ? `Below ${next.minimum} lx` : "And above"}</small>`;
+        : `${rule.minimum} ${mode === "sun" ? "°" : "lx"}<small>${i + 1 < rules.length ? `Below ${next.minimum} ${mode === "sun" ? "°" : "lx"}` : "And above"}</small>`;
       return `<div class="rule-row"><span>${range}</span><span class="rule-scene">${escapeHtml(label(rule.scene))}</span></div>`;
     }).join("");
     const sensor = values.illuminance_sensor;
@@ -324,7 +324,7 @@ class SceneCyclerCard extends HTMLElement {
           ? `<label>Illuminance sensor<select data-setting="illuminance_sensor" required ${disabled}>${options([["", "Choose a sensor"], ...sensors], sensor)}</select></label>`
           : `<p class="hint">${escapeHtml(this._hass.states[sensor]?.attributes.friendly_name || sensor || "No sensor")}</p>` : ""}
         ${rows}
-        ${mode !== "default" ? `<p class="hint">${mode === "illuminance" ? "Minimum lux: 0 Night, 50 Relax, 300 Energize. Below the first minimum or when the sensor is unavailable, use the first scene." : "Each time slot lasts until the next, including overnight. Without rules, use the first scene."}</p>` : '<p class="hint">Start with the first scene, then cycle in order.</p>'}
+        ${mode !== "default" ? `<p class="hint">${mode === "sun" ? "Minimum sun elevation in degrees. Below the first minimum or when the sun is unavailable, use the first scene." : mode === "illuminance" ? "Minimum lux: 0 Night, 50 Relax, 300 Energize. Below the first minimum or when the sensor is unavailable, use the first scene." : "Each time slot lasts until the next, including overnight. Without rules, use the first scene."}</p>` : '<p class="hint">Start with the first scene, then cycle in order.</p>'}
         ${this._ruleError ? `<p class="rule-error" role="alert">${escapeHtml(this._ruleError)}</p>` : ""}
         ${admin ? `<div class="rule-actions">${draft
           ? `${mode !== "default" ? `<button data-rule-action="add" ${disabled}>Add rule</button>` : ""}<button data-rule-action="cancel" ${disabled}>Cancel</button><button data-rule-action="save" ${disabled}>Save</button>`

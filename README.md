@@ -16,7 +16,7 @@ For manual installation, copy `custom_components/scene_cycler` into your configu
 
 1. Create scenes under **Settings → Automations & scenes → Scenes**.
 2. Open **Settings → Devices & services → Add integration → Scene Cycler**.
-3. Name the cycle, choose a **Mode**, and select scenes in order. Optionally choose **Lights to control** and an illuminance sensor.
+3. Name the cycle, choose a **Mode**, and select scenes in order. Optionally choose **Lights to control** and an illuminance sensor. Sun elevation-based mode uses `sun.sun` to choose the starting scene.
 4. Submit, add rules if needed, and **Save cycle**. Use **Configure** on the integration entry to edit later.
 
 <img src="docs/images/setup.png" alt="Create a cycle with the Mode dropdown showing Scene cycle, Time-based and Illuminance-based" width="480">

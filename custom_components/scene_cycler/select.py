@@ -59,6 +59,7 @@ class SceneCycleSelect(SceneCycleEntity, SelectEntity):
                 "illuminance_sensor": values.get("illuminance_sensor", ""),
                 "time_rules": values.get("time_rules", []),
                 "illuminance_rules": values.get("illuminance_rules", []),
+                "sun_rules": values.get("sun_rules", []),
             },
         }
 

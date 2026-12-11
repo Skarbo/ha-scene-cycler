@@ -10,7 +10,7 @@
 | **Time-based** | Next and Previous start with the scene for the current time slot when the position is unknown or the controlled lights are off. |
 | **Illuminance-based** | Next and Previous start with the scene for the current sensor reading when the position is unknown or the controlled lights are off. |
 
-Once a cycle has a known position and the start-over condition no longer applies, Previous and Next follow the scene order and wrap at either end. Choosing a scene directly jumps to it and continues from there. Changing time or illuminance alone never activates a scene.
+Once a cycle has a known position and the start-over condition no longer applies, Previous and Next follow the scene order and wrap at either end. Choosing a scene directly jumps to it and continues from there. Changing time, illuminance or sun elevation alone never activates a scene.
 
 **Lights to control** accepts lights, devices, areas and labels. The cycle starts over when at least one selected light reports on/off and none reports on. Missing, unknown and unavailable lights are ignored. If all selected lights are unavailable, their state does not trigger a restart.
 
@@ -37,6 +37,12 @@ Choose a sensor measured in lux (`lx`). Each rule sets a minimum reading; the hi
 | 300 lx | Energize | 300 lx and above |
 
 If the reading is invalid, unavailable or below every minimum, the first scene is used. An empty rule list also uses the first scene. Removing a scene from the cycle removes its time and illuminance rules.
+
+### Sun elevation rules
+
+Choose **Sun elevation-based** and set minimum elevations in degrees from −90 to 90. The highest minimum at or below the current `sun.sun` elevation selects the starting scene. For example, −6° can select Night and 20° can select Day.
+
+When the sun entity or elevation is unavailable, invalid, or below every minimum, the first scene is used. An empty rule list also uses the first scene. Removing a scene removes its sun rules. Elevation changes alone do not activate a scene.
 
 ### Advanced settings
 
@@ -74,7 +80,7 @@ data:
 
 Use your cycle’s select entity and your area ID. Omit `start_over_lights` to use the cycle’s configured target. An override replaces that target for this action only, for both restart checks and turning off. An empty override `{}` disables the target; enabling idle-off without any resolved controlled lights raises an error.
 
-Set **Ignore starting scene** (`ignore_starting_scene: true`) on Next or Previous to always step from the remembered position, even when lights are off. This bypasses time/illuminance rules and lights-off restart. If no position is known, Next uses the first scene and Previous the last. Idle-off still applies if enabled. These options do not change the cycle’s saved settings or the Go to scene action.
+Set **Ignore starting scene** (`ignore_starting_scene: true`) on Next or Previous to always step from the remembered position, even when lights are off. This bypasses time, illuminance and sun elevation rules and lights-off restart. If no position is known, Next uses the first scene and Previous the last. Idle-off still applies if enabled. These options do not change the cycle’s saved settings or the Go to scene action.
 
 ## Scene editing and missing scenes
 

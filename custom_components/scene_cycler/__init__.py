@@ -119,11 +119,14 @@ async def async_setup_entry(hass, entry):
     def choose_start():
         sensor = hass.states.get(values.get("illuminance_sensor", ""))
         reading = sensor.state if sensor and sensor.attributes.get("unit_of_measurement") == "lx" else None
+        if mode == "sun":
+            sun = hass.states.get("sun.sun")
+            reading = sun.attributes.get("elevation") if sun and sun.state not in ("unknown", "unavailable") else None
         return starting_scene(mode, values.get(f"{mode}_rules", []), values[CONF_SCENES], dt_util.now(), reading)
 
     cycle = SceneCycle(
         values[CONF_SCENES], start_over_lights, saved.get("last_scene"), state, activate, save,
-        choose_start if mode in ("time", "illuminance") else None,
+        choose_start if mode in ("time", "illuminance", "sun") else None,
         last_step_at=saved.get("last_step_at"),
     )
     entry.runtime_data = cycle

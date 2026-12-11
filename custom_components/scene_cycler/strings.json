@@ -14,7 +14,7 @@
         "data_description": {
           "start_mode": "Choose how the starting scene is selected when the cycle starts over.",
           "illuminance_sensor": "Used with illuminance rules. Without a valid reading, the first scene is used.",
-          "start_over_lights": "When all available selected lights are off, Next starts over. Time-based and illuminance-based modes also restart on Previous. These lights are also used by the optional idle-off action setting. An action can override this target."
+          "start_over_lights": "When all available selected lights are off, Next starts over. Time-based, illuminance-based and sun elevation-based modes also restart on Previous. These lights are also used by the optional idle-off action setting. An action can override this target."
         },
         "sections": {
           "advanced": {
@@ -45,7 +45,7 @@
         "title": "Add starting scene rule",
         "data": {
           "time": "Start time",
-          "minimum": "Minimum illuminance",
+          "minimum": "Minimum illuminance or sun elevation",
           "scene": "Scene"
         },
         "data_description": {
@@ -75,7 +75,7 @@
         "title": "Edit starting scene rule",
         "data": {
           "time": "Start time",
-          "minimum": "Minimum illuminance",
+          "minimum": "Minimum illuminance or sun elevation",
           "scene": "Scene"
         },
         "data_description": {
@@ -88,7 +88,7 @@
       "name_required": "Enter a name.",
       "invalid_scenes": "Choose at least one scene, without duplicates.",
       "duplicate_rule": "A rule already uses this value.",
-      "invalid_threshold": "Enter a non-negative finite lux value."
+      "invalid_threshold": "Enter a non-negative finite lux value or a sun elevation from -90 to 90 degrees."
     }
   },
   "options": {
@@ -105,7 +105,7 @@
         "data_description": {
           "start_mode": "Choose how the starting scene is selected when the cycle starts over.",
           "illuminance_sensor": "Used with illuminance rules. Without a valid reading, the first scene is used.",
-          "start_over_lights": "When all available selected lights are off, Next starts over. Time-based and illuminance-based modes also restart on Previous. These lights are also used by the optional idle-off action setting. An action can override this target."
+          "start_over_lights": "When all available selected lights are off, Next starts over. Time-based, illuminance-based and sun elevation-based modes also restart on Previous. These lights are also used by the optional idle-off action setting. An action can override this target."
         },
         "sections": {
           "advanced": {
@@ -136,7 +136,7 @@
         "title": "Add starting scene rule",
         "data": {
           "time": "Start time",
-          "minimum": "Minimum illuminance",
+          "minimum": "Minimum illuminance or sun elevation",
           "scene": "Scene"
         },
         "data_description": {
@@ -166,7 +166,7 @@
         "title": "Edit starting scene rule",
         "data": {
           "time": "Start time",
-          "minimum": "Minimum illuminance",
+          "minimum": "Minimum illuminance or sun elevation",
           "scene": "Scene"
         },
         "data_description": {
@@ -179,7 +179,7 @@
       "name_required": "Enter a name.",
       "invalid_scenes": "Choose at least one scene, without duplicates.",
       "duplicate_rule": "A rule already uses this value.",
-      "invalid_threshold": "Enter a non-negative finite lux value."
+      "invalid_threshold": "Enter a non-negative finite lux value or a sun elevation from -90 to 90 degrees."
     }
   },
   "services": {
@@ -197,7 +197,7 @@
         },
         "ignore_starting_scene": {
           "name": "Ignore starting scene",
-          "description": "Always step from the remembered scene, bypassing time/illuminance rules and lights-off restart. With no known position, Next uses the first scene and Previous the last. Idle-off still applies if enabled."
+          "description": "Always step from the remembered scene, bypassing time, illuminance and sun elevation rules and lights-off restart. With no known position, Next uses the first scene and Previous the last. Idle-off still applies if enabled."
         },
         "turn_off_on_idle": {
           "name": "Turn off on idle press",
@@ -223,7 +223,7 @@
         },
         "ignore_starting_scene": {
           "name": "Ignore starting scene",
-          "description": "Always step from the remembered scene, bypassing time/illuminance rules and lights-off restart. With no known position, Next uses the first scene and Previous the last. Idle-off still applies if enabled."
+          "description": "Always step from the remembered scene, bypassing time, illuminance and sun elevation rules and lights-off restart. With no known position, Next uses the first scene and Previous the last. Idle-off still applies if enabled."
         },
         "turn_off_on_idle": {
           "name": "Turn off on idle press",
@@ -306,6 +306,10 @@
         "illuminance_sensor": {
           "name": "Illuminance sensor",
           "description": "Sensor measured in lx. Required for illuminance-based mode."
+        },
+        "sun_rules": {
+          "name": "Sun elevation rules",
+          "description": "List of minimum sun elevation in degrees and scene pairs."
         }
       }
     }
@@ -339,7 +343,7 @@
       "message": "Choose lights to control for cycle {cycle}, or disable Turn off on idle press."
     },
     "invalid_rules": {
-      "message": "Rules need unique times, and minimum illuminance values that are finite and not negative."
+      "message": "Rules need unique thresholds and valid illuminance or sun elevation values."
     },
     "invalid_sensor": {
       "message": "Choose an illuminance sensor measured in lx."
@@ -359,7 +363,8 @@
       "options": {
         "default": "Scene cycle",
         "time": "Time-based",
-        "illuminance": "Illuminance-based"
+        "illuminance": "Illuminance-based",
+        "sun": "Sun elevation-based"
       }
     }
   }

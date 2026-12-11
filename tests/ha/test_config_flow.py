@@ -123,6 +123,18 @@ async def test_time_rules_flow_and_scene_removal(hass):
     assert entry.options["time_rules"] == [{"time": "20:00:00", "scene": "scene.a"}]
 
 
+async def test_sun_rules_flow(hass):
+    entry = await setup_entry(hass, {"name": "Cycle", "scenes": SCENES})
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    flow = result["flow_id"]
+    await hass.config_entries.options.async_configure(flow, {"name": "Cycle", "scenes": SCENES, "start_mode": "sun"})
+    await hass.config_entries.options.async_configure(flow, {"next_step_id": "add_rule"})
+    await hass.config_entries.options.async_configure(flow, {"minimum": -6, "scene": "scene.b"})
+    result = await hass.config_entries.options.async_configure(flow, {"next_step_id": "finish_rules"})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options["sun_rules"] == [{"minimum": -6, "scene": "scene.b"}]
+
+
 async def test_illuminance_rules_flow(hass):
     entry = await setup_entry(hass, {"name": "Cycle", "scenes": SCENES})
     result = await hass.config_entries.options.async_init(entry.entry_id)

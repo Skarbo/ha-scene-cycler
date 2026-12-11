@@ -22,7 +22,7 @@ def _schema(values=None):
         vol.Required(CONF_NAME, default=values.get(CONF_NAME, "")): str,
     }
     fields[vol.Optional("start_mode", default=values.get("start_mode", "default"))] = selector.selector({
-        "select": {"mode": "dropdown", "translation_key": "start_mode", "options": ["default", "time", "illuminance"]}
+        "select": {"mode": "dropdown", "translation_key": "start_mode", "options": ["default", "time", "illuminance", "sun"]}
     })
     fields[vol.Required(CONF_SCENES, default=values.get(CONF_SCENES, []))] = selector.selector(
         {"entity": {"filter": [{"domain": "scene"}], "multiple": True, "reorder": True}}
@@ -86,7 +86,7 @@ class StartingRulesFlow:
             )
         else:
             summary = "\n".join(
-                f"{rule['minimum']} lx: {labels.get(rule['scene'], rule['scene'])}" for rule in rules
+                f"{rule['minimum']} {'°' if mode == 'sun' else 'lx'}: {labels.get(rule['scene'], rule['scene'])}" for rule in rules
             ) or "No rules"
         options = ["add_rule"]
         if rules:
@@ -122,7 +122,7 @@ class StartingRulesFlow:
             if key == "time":
                 parts = str(value).split(":")
                 value = f"{int(parts[0]):02d}:{int(parts[1]):02d}:{int(parts[2]) if len(parts) > 2 else 0:02d}"
-            elif not math.isfinite(value) or value < 0:
+            elif not math.isfinite(value) or (mode == "illuminance" and value < 0) or (mode == "sun" and not -90 <= value <= 90):
                 errors["base"] = "invalid_threshold"
             if any(rule[key] == value for i, rule in enumerate(rules) if i != edit_index):
                 errors["base"] = "duplicate_rule"
@@ -133,7 +133,7 @@ class StartingRulesFlow:
                 rules.sort(key=lambda rule: rule[key])
                 return await self.async_step_rules()
         field = selector.selector({"time": {}}) if mode == "time" else selector.selector(
-            {"number": {"min": 0, "max": 1000000, "step": "any", "mode": "box", "unit_of_measurement": "lx"}}
+            {"number": {"min": -90 if mode == "sun" else 0, "max": 90 if mode == "sun" else 1000000, "step": "any", "mode": "box", "unit_of_measurement": "°" if mode == "sun" else "lx"}}
         )
         current = rules[edit_index] if edit_index is not None else {}
         return self.async_show_form(step_id=step, data_schema=vol.Schema({

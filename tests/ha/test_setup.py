@@ -87,6 +87,18 @@ async def test_illuminance_start_uses_live_sensor_and_fallback(hass):
     assert calls[-1].data["entity_id"] == "scene.a"
 
 
+async def test_sun_start_uses_elevation_and_fallback(hass):
+    calls = async_mock_service(hass, "scene", "turn_on")
+    hass.states.async_set("sun.sun", "below_horizon", {"elevation": -4})
+    entry = await setup(hass, start_mode="sun", sun_rules=[{"minimum": -6, "scene": "scene.b"}], follow_scenes=False)
+    await hass.services.async_call(DOMAIN, "next_scene", {"entity_id": SELECT}, blocking=True)
+    assert calls[-1].data["entity_id"] == "scene.b"
+    entry.runtime_data.last_scene = None
+    hass.states.async_set("sun.sun", "unavailable", {"elevation": -4})
+    await hass.services.async_call(DOMAIN, "next_scene", {"entity_id": SELECT}, blocking=True)
+    assert calls[-1].data["entity_id"] == "scene.a"
+
+
 async def test_idle_off_override_context_transition_and_reload(hass, hass_admin_user):
     from homeassistant.core import Context
     calls = async_mock_service(hass, "scene", "turn_on")

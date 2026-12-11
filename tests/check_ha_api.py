@@ -177,7 +177,7 @@ assert select.options == ["Cosy (scene.a)", "Cosy (scene.b)", "Bright"]
 assert select.current_option == "Cosy (scene.b)"
 assert select.extra_state_attributes == {
     "scene_entity_ids": cycle.scenes, "scene_entity_id": "scene.b",
-    "starting_scene": {"start_mode": "default", "illuminance_sensor": "", "time_rules": [], "illuminance_rules": []},
+    "starting_scene": {"start_mode": "default", "illuminance_sensor": "", "time_rules": [], "illuminance_rules": [], "sun_rules": []},
 }
 asyncio.run(select.async_select_option("Bright"))
 assert cycle.calls == ["scene.c"]

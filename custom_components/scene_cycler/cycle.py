@@ -17,12 +17,12 @@ def starting_scene(mode, rules, scenes, now=None, illuminance=None):
             return parts[0] * 3600 + parts[1] * 60 + (parts[2] if len(parts) > 2 else 0)
         ordered = sorted(rules, key=key)
         return next((rule["scene"] for rule in reversed(ordered) if key(rule) <= current), ordered[-1]["scene"])
-    if mode == "illuminance":
+    if mode in ("illuminance", "sun"):
         try:
             value = float(illuminance)
         except (TypeError, ValueError):
             return scenes[0]
-        if not math.isfinite(value) or value < 0:
+        if not math.isfinite(value) or (mode == "illuminance" and value < 0) or (mode == "sun" and not -90 <= value <= 90):
             return scenes[0]
         matching = [rule for rule in rules if rule["minimum"] <= value]
         return max(matching, key=lambda rule: rule["minimum"])["scene"] if matching else scenes[0]
@@ -32,7 +32,7 @@ def starting_scene(mode, rules, scenes, now=None, illuminance=None):
 def prune_rules(values, scenes):
     """Remove rules for scenes no longer in the cycle."""
     result = dict(values)
-    for key in ("time_rules", "illuminance_rules"):
+    for key in ("time_rules", "illuminance_rules", "sun_rules"):
         if key in result:
             result[key] = [rule for rule in result[key] if rule["scene"] in scenes]
     return result
