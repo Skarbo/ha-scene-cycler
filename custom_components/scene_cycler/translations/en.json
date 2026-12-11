@@ -82,6 +82,30 @@
           "minimum": "The scene with the highest minimum at or below the current reading is used.",
           "time": "The scene applies until the next start time."
         }
+      },
+      "add_sun_rule": {
+        "title": "Add starting scene rule",
+        "data": {
+          "time": "Start time",
+          "minimum": "Minimum sun elevation",
+          "scene": "Scene"
+        },
+        "data_description": {
+          "minimum": "For example: -90° Night, -6° Twilight, 20° Day. The highest minimum at or below the sun elevation wins.",
+          "time": "The scene applies until the next start time."
+        }
+      },
+      "edit_sun_rule_details": {
+        "title": "Edit starting scene rule",
+        "data": {
+          "time": "Start time",
+          "minimum": "Minimum sun elevation",
+          "scene": "Scene"
+        },
+        "data_description": {
+          "minimum": "For example: -90° Night, -6° Twilight, 20° Day. The highest minimum at or below the sun elevation wins.",
+          "time": "The scene applies until the next start time."
+        }
       }
     },
     "error": {
@@ -171,6 +195,30 @@
         },
         "data_description": {
           "minimum": "The scene with the highest minimum at or below the current reading is used.",
+          "time": "The scene applies until the next start time."
+        }
+      },
+      "add_sun_rule": {
+        "title": "Add starting scene rule",
+        "data": {
+          "time": "Start time",
+          "minimum": "Minimum sun elevation",
+          "scene": "Scene"
+        },
+        "data_description": {
+          "minimum": "For example: -90° Night, -6° Twilight, 20° Day. The highest minimum at or below the sun elevation wins.",
+          "time": "The scene applies until the next start time."
+        }
+      },
+      "edit_sun_rule_details": {
+        "title": "Edit starting scene rule",
+        "data": {
+          "time": "Start time",
+          "minimum": "Minimum sun elevation",
+          "scene": "Scene"
+        },
+        "data_description": {
+          "minimum": "For example: -90° Night, -6° Twilight, 20° Day. The highest minimum at or below the sun elevation wins.",
           "time": "The scene applies until the next start time."
         }
       }

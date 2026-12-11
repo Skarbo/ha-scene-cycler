@@ -98,7 +98,10 @@ class StartingRulesFlow:
         return self.async_show_menu(step_id="rules", menu_options=options, description_placeholders={"rules": summary})
 
     async def async_step_add_rule(self, user_input=None):
-        return await self._rule_form("add_rule", user_input)
+        return await self._rule_form("add_sun_rule" if self.values["start_mode"] == "sun" else "add_rule", user_input)
+
+    async def async_step_add_sun_rule(self, user_input=None):
+        return await self._rule_form("add_sun_rule", user_input)
 
     async def async_step_edit_rule(self, user_input=None):
         rules = self.values[f"{self.values['start_mode']}_rules"]
@@ -110,7 +113,10 @@ class StartingRulesFlow:
         return self.async_show_form(step_id="edit_rule", data_schema=vol.Schema({vol.Required("rule"): vol.In(choices)}))
 
     async def async_step_edit_rule_details(self, user_input=None):
-        return await self._rule_form("edit_rule_details", user_input, self._edit_index)
+        return await self._rule_form("edit_sun_rule_details" if self.values["start_mode"] == "sun" else "edit_rule_details", user_input, self._edit_index)
+
+    async def async_step_edit_sun_rule_details(self, user_input=None):
+        return await self._rule_form("edit_sun_rule_details", user_input, self._edit_index)
 
     async def _rule_form(self, step, user_input=None, edit_index=None):
         mode = self.values["start_mode"]

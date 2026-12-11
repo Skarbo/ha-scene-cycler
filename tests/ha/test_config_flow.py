@@ -128,7 +128,12 @@ async def test_sun_rules_flow(hass):
     result = await hass.config_entries.options.async_init(entry.entry_id)
     flow = result["flow_id"]
     await hass.config_entries.options.async_configure(flow, {"name": "Cycle", "scenes": SCENES, "start_mode": "sun"})
-    await hass.config_entries.options.async_configure(flow, {"next_step_id": "add_rule"})
+    result = await hass.config_entries.options.async_configure(flow, {"next_step_id": "add_rule"})
+    assert result["step_id"] == "add_sun_rule"
+    await hass.config_entries.options.async_configure(flow, {"minimum": -6, "scene": "scene.b"})
+    await hass.config_entries.options.async_configure(flow, {"next_step_id": "edit_rule"})
+    result = await hass.config_entries.options.async_configure(flow, {"rule": "0"})
+    assert result["step_id"] == "edit_sun_rule_details"
     await hass.config_entries.options.async_configure(flow, {"minimum": -6, "scene": "scene.b"})
     result = await hass.config_entries.options.async_configure(flow, {"next_step_id": "finish_rules"})
     assert result["type"] is FlowResultType.CREATE_ENTRY
