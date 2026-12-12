@@ -2,7 +2,7 @@
 
 # Scene Cycler
 
-Cycle through Home Assistant scenes with a dashboard, automation or remote. **Time-based** and **Illuminance-based** modes choose a starting scene for the current time or sensor reading. An optional idle-press setting lets one button cycle scenes and turn lights off.
+Cycle through Home Assistant scenes with a dashboard, automation or remote. **Time-based**, **Illuminance-based** and **Sun elevation-based** modes choose a starting scene. An optional off-step or idle-press setting lets one button cycle scenes and turn lights off.
 
 ## Install
 
@@ -26,22 +26,23 @@ For manual installation, copy `custom_components/scene_cycler` into your configu
 | **Scene cycle** | First scene for Next; last scene for Previous when position is unknown. |
 | **Time-based** | Scene for the current time slot. Each slot ends at the next start, including overnight. |
 | **Illuminance-based** | Highest minimum lux at or below the reading; for example, 0 Nightlight, 50 Relax, 300 Energize. |
+| **Sun elevation-based** | Highest minimum sun elevation at or below the current `sun.sun` elevation; for example, −90° Night, −6° Twilight, 20° Day. |
 
-Time/lux starting scenes apply when position is unknown or controlled lights are off. In Scene cycle mode, lights-off restart applies only to Next. Time or sensor changes alone never activate scenes. Empty rules or an invalid/below-minimum lux reading fall back to the first scene.
+Time, illuminance and sun starting scenes apply when position is unknown or controlled lights are off. In Scene cycle mode, lights-off restart applies only to Next. Changes to time, illuminance or sun elevation never activate scenes alone. Empty rules, an invalid reading or a reading below every minimum fall back to the first scene.
 
 | Setting | Purpose |
 | --- | --- |
-| **Lights to control** | Lights, devices, areas or labels used for lights-off restart and optional idle-off. Unknown/unavailable lights are ignored. |
+| **Lights to control** | Lights, devices, areas or labels used for lights-off restart, the off-step and optional idle-off. Unknown/unavailable lights are ignored when checking whether lights are off. |
 | **Illuminance sensor** | Sensor measured in lux (`lx`), used by Illuminance-based mode. |
 | **Advanced → Follow scenes turned on elsewhere** | Continue from a scene activated by another control. Enabled by default. |
-| **Advanced → Turn lights off after last scene** | Add an off-step to Next using Lights to control. Disabled by default. |
+| **Advanced → Turn lights off after last scene** | Next turns Lights to control off after the last scene. The following Next starts over; Previous from off returns to the last scene. Disabled by default. |
 | **Advanced → Transition** | Fade time in seconds, where supported. Actions can override it. |
 
 ## Dashboard
 
 Add a **Scene Cycler** card and choose **List**, **Grid** or **Button**. Tap a scene to activate it, or use Previous/Next. The button layout uses tap for Next and hold for details. Each cycle has a select entity named after the cycle, showing its current scene. Choosing an option activates that scene.
 
-List/grid cards show collapsible time/lux rules. Administrators can edit scenes, mode, sensor and rule rows. **Save** applies the rule draft; **Cancel** discards it. Saving rules never activates a scene.
+List/grid cards show collapsible time, illuminance and sun rules. Administrators can edit scenes, mode, sensor and rule rows. **Save** applies the rule draft; **Cancel** discards it. Saving rules never activates a scene.
 
 For compact controls, add **Scene Cycler: Previous and Next** to a Tile card. No resource setup is needed.
 
@@ -55,8 +56,8 @@ Next/Previous have these optional action settings:
 | --- | --- | --- |
 | **Turn off on idle press** (`turn_off_on_idle`) | Off | If controlled lights are on and the cycle is idle, a press turns selected on lights off instead of applying a scene. |
 | **Idle time** (`idle_minutes`) | 5 minutes | Idle interval shared by successful Next/Previous presses for this cycle. No prior activity counts as idle. |
-| **Lights to control (override)** (`start_over_lights`) | Cycle’s target | Replace the light target for this call’s restart checks and idle-off. |
-| **Ignore starting scene** (`ignore_starting_scene`) | Off | Step from remembered position, bypassing time/lux and lights-off restart. Idle-off still applies if enabled. |
+| **Lights to control (override)** (`start_over_lights`) | Cycle’s target | Replace the light target for this call’s restart checks, off-step and idle-off. |
+| **Ignore starting scene** (`ignore_starting_scene`) | Off | Step from remembered position, bypassing starting-scene rules and lights-off restart. Idle-off still applies if enabled. |
 | **Transition** (`transition`) | Cycle’s setting | Override the fade time. Also available on Go to scene. |
 
 For one-button control, enable idle-off on your button’s action. Recent presses cycle; a later press turns lights off. **This never schedules an automatic turn-off.**
@@ -84,4 +85,4 @@ Position and activity survive restarts. See [advanced configuration](docs/advanc
 
 </details>
 
-See [0.2.0 release notes](docs/releases/0.2.0.md). After upgrading, restart Home Assistant and reload open dashboards.
+See [0.3.0 release notes](docs/releases/0.3.0.md). After upgrading, restart Home Assistant and reload open dashboards.
